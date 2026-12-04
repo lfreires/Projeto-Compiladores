@@ -20,6 +20,9 @@ quando o Spec Definition Package completo for montado.
 | D-012 | Frentes paralelas em git worktrees, uma branch por frente, integração por pull request | Aprovada |
 | D-013 | Frontend com shadcn/ui + Tailwind CSS | Aprovada |
 | D-014 | Tema escuro por padrão com alternância para claro | Aprovada |
+| D-015 | Validade dos comandos: 15 s | Aprovada |
+| D-016 | Gateway recusa comandos enquanto o relógio não sincronizou | Aprovada |
+| D-017 | Debug Source responde a comandos no modo escolhido no console (aceita, recusa, silêncio) | Aprovada |
 
 ## Decisões pendentes
 
@@ -104,3 +107,20 @@ quando o Spec Definition Package completo for montado.
 
 ## D-014 — Tema escuro padrão + claro alternável
 - **Justificativa:** cores de estado se destacam na apresentação; modo claro para impressão do relatório.
+
+## D-015 — Validade dos comandos: 15 s
+- **Alternativas:** 10 s, 30 s.
+- **Justificativa:** folga para rede e para diferença de relógio de alguns segundos entre servidor e
+  gateway (medido: relógio do PC 4,4 s atrás do NTP), sem permitir execução de ordem antiga.
+- **Impactos:** `expires_at = issued_at + 15 s`; sem resultado até lá, o comando vira *sem confirmação*.
+
+## D-016 — Sem relógio sincronizado, comando recusado
+- **Alternativas:** aceitar confiando que o broker não guarda comandos (sessão limpa).
+- **Justificativa:** nunca executar um comando cuja idade não pode ser verificada (PDF, slides 19 e 25).
+- **Impactos:** resposta `RECEIVED/INVALID` com motivo `clock_not_synced`; ocorre só nos primeiros segundos após o boot.
+
+## D-017 — Resposta simulada escolhida no console
+- **Alternativas:** sempre aceitar.
+- **Justificativa:** demonstra os três resultados exigidos (confirmado, recusado, sem confirmação) antes da Basys 3.
+- **Impactos:** comando `reply accept|refuse|silent` no Debug Source; respostas marcadas como teste;
+  nenhuma regra de autorização da central é reproduzida (regra R1).
