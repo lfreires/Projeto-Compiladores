@@ -9,29 +9,29 @@ Atualize a coluna **Evidência** quando o teste for de fato executado (regra R5 
 |---|---|---|---|
 | RF-12 interface FPGA–ESP32 (contrato) | FT-009 | Vetores de teste do protocolo | — |
 | RF-13 watchdog e recuperação | FT-001 (WDT), FT-002 (comandos antigos), FT-009 (reler estado) | Travamento injetado + log do motivo do reset | — |
-| RF-14 fila offline e reconexão | FT-001 | CA-8 da FT-001 | — |
+| RF-14 fila offline e reconexão | FT-001 | CA-8 da FT-001 | — (requer ESP32) |
 | RF-15 modo debug | FT-001 (botões/console), FT-004 (cenários) | Build de produção sem o Debug Source | — |
 | RF-16 MQTT/TLS/autenticação | FT-001 (dispositivo), FT-003 (usuário) | Conexão recusada sem certificado/credencial | — |
-| RF-17 QoS 1 e deduplicação | FT-001 | CA-2 da FT-001 | — |
+| RF-17 QoS 1 e deduplicação | FT-001 | CA-2 da FT-001 | 2026-12-04: integração + simulador (`replay`) |
 | RF-18 ciclo de vida do comando | FT-002 | Testes de comando pendente/confirmado/recusado/expirado | — |
 | RF-19 `cmd_id` idempotente | FT-002 | Reenvio do mesmo comando | — |
 | RF-20 desarme autenticado | FT-002, FT-003 | Desarme sem confirmação é negado | — |
 | RF-21 campos do histórico | FT-001, FT-005 | Teste de persistência | — |
-| RF-22 incidente único | FT-001 | `test_incident_rules.py` (CA-5, CA-6) | 2026-12-03: 30 testes do backend passando (unitários) |
+| RF-22 incidente único | FT-001 | `test_incident_rules.py`, integração (CA-5, CA-6) | 2026-12-04: unitários, integração e simulador |
 | RF-23 base estatística | FT-005 | Consultas agregadas | — |
 | RF-24 exclusão de testes | FT-005 | Estatística com/sem `test` | — |
 | RF-25 painel | FT-001, FT-004 | CA-3 e CA-7 da FT-001 | — |
 | RF-26 PC e celular | FT-001 | Inspeção em 375 px e 1440 px | — |
-| RF-27 alerta por e-mail | FT-001 | CA-4 da FT-001 | — |
+| RF-27 alerta por e-mail | FT-001 | CA-4 da FT-001 | 2026-12-04: e-mail recebido no Mailpit (simulador) |
 | RF-28 dois canais | FT-006 | Alerta recebido nos dois canais | — |
-| RF-29 conteúdo do alerta | FT-001, FT-006 | `test_alert_email.py` | 2026-12-03: unitário passando |
-| RF-30 sem alertas repetidos | FT-001, FT-006 | Restrição única + teste | — |
+| RF-29 conteúdo do alerta | FT-001, FT-006 | `test_alert_email.py` + Mailpit | 2026-12-04: unitário e e-mail real conferido |
+| RF-30 sem alertas repetidos | FT-001, FT-006 | Restrição única + teste | 2026-12-04: confirmação não gera e-mail (CA-6) |
 | RF-31..RF-34 IA | FT-005 (funções), FT-007 (agente) | Perguntas com resposta conhecida | — |
 | RNF-01 central independente | E2 + FT-009 | Demonstração sem internet | — |
 | RNF-03 IA não decide | FT-007 | Revisão + testes de autorização | — |
 | RNF-04 segredos | FT-001, FT-010 | Varredura de segredos no CI | — |
 | RNF-05 / RNF-14 GCP e custos | FT-008 | Orçamento, alertas e inventário de recursos | — |
-| RNF-06 teste local | FT-001 | Stack local + simulador | — |
+| RNF-06 teste local | FT-001 | Stack local + simulador | 2026-12-04: fluxo completo sem GCP |
 | RNF-07 código explicável | todas | Revisão cruzada | — |
 | RNF-11 reprodutibilidade | FT-010 | Instalação do zero seguindo o README | — |
 
