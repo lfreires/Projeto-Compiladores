@@ -23,10 +23,16 @@ date-fns (pt-BR) · tipos gerados do OpenAPI (`openapi-typescript`) · pnpm.
 | `/assistente` | Agente de IA (texto e voz) | FT-007 |
 | `/diagnostico` | Saúde do gateway (`diag`, motivo do reset, fila) | FT-004 |
 | `/configuracoes` | Contatos e canais de alerta | FT-006 |
-| `/login` | Autenticação | FT-003 |
+| `/login` | Login por cookie de sessão; retorna ao caminho interno solicitado após entrar | FT-003 |
+| `/auditoria` | Acessos e comandos; menu só para admin, acesso direto de morador recebe 403 | FT-003 |
 
 Navegação: barra lateral no desktop (≥ 1024 px); barra superior com menu no celular.
 Itens de features ainda não implementadas não aparecem.
+
+Painel, Histórico e Auditoria só montam após `useMe()` confirmar a sessão. Um 401 fora do login
+limpa consultas e mutações e redireciona para `/login?next=…`; o destino aceita apenas caminho
+interno. Sair encerra a sessão no servidor antes de limpar o cache. O erro do SSE consulta
+`/api/auth/me` para detectar sessão encerrada. Tokens e senhas não vão para o armazenamento do navegador.
 
 ## 3. Linguagem visual
 
