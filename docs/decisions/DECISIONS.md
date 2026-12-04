@@ -23,6 +23,7 @@ quando o Spec Definition Package completo for montado.
 | D-015 | Validade dos comandos: 15 s | Aprovada |
 | D-016 | Gateway recusa comandos enquanto o relógio não sincronizou | Aprovada |
 | D-017 | Debug Source responde a comandos no modo escolhido no console (aceita, recusa, silêncio) | Aprovada |
+| D-018 | Repositório no GitHub (`lfreires/Projeto-Compiladores`), privado durante o desenvolvimento | Aprovada |
 
 ## Decisões pendentes
 
@@ -35,7 +36,7 @@ quando o Spec Definition Package completo for montado.
 | P-05 | Canais de notificação (e-mail + Telegram, WhatsApp ou SMS) | FT-006 | — |
 | P-06 | Estratégia de IA (modelo/serviço, funções, voz) | FT-007 | Gemini via Vertex AI + funções do backend |
 | P-07 | Gatilhos de eventos artificiais avançados (botões extras x console x combinações) | FT-004 | Console serial + 4 botões (já na FT-001) |
-| P-08 | Criação do repositório público no GitHub e CI | FT-010 | — |
+| P-08 | ~~Criação do repositório no GitHub~~ (resolvida em D-018); quando torná-lo público | Entrega final | Público na entrega |
 | P-09 | Barreira óptica: FC-51 refletivo x emissor + receptor | Etapa 2 | — |
 | P-10 | Nome do projeto | README | "Projeto Newton" (provisório) |
 
@@ -124,3 +125,10 @@ quando o Spec Definition Package completo for montado.
 - **Justificativa:** demonstra os três resultados exigidos (confirmado, recusado, sem confirmação) antes da Basys 3.
 - **Impactos:** comando `reply accept|refuse|silent` no Debug Source; respostas marcadas como teste;
   nenhuma regra de autorização da central é reproduzida (regra R1).
+
+## D-018 — Repositório no GitHub
+- **Contexto:** o usuário criou o repositório e autorizou o envio do `main` e das branches da FT-001.
+- **Resultado:** remoto `origin`; privado enquanto o trabalho está em andamento; tornar público para a
+  entrega (exigência do PDF, slide 34). Integração por pull request (D-012) e CI na FT-010.
+- **Impactos:** minutos do GitHub Actions contam na cota mensal do plano gratuito enquanto for privado;
+  o e-mail configurado no Git aparece nos commits quando o repositório ficar público.

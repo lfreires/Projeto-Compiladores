@@ -16,7 +16,7 @@ Uma feature só sai de `DRAFT` com spec suficiente, contratos estáveis e crité
 | [FT-007](features/FT-007-agente-ia.md) | Agente de IA (texto e voz) | FT-002, FT-003, FT-005 | P-06 | DRAFT |
 | [FT-008](features/FT-008-infra-gcp.md) | Infraestrutura na GCP | FT-001, FT-003 | P-03 | DRAFT |
 | [FT-009](features/FT-009-interface-fpga.md) | Interface FPGA ↔ ESP32 | FT-001 | P-02 | DRAFT |
-| [FT-010](features/FT-010-repositorio-ci.md) | Repositório público e CI | — | P-08 | DRAFT |
+| [FT-010](features/FT-010-repositorio-ci.md) | Repositório no GitHub e CI | — | — | DRAFT |
 
 ## Mapa de paralelismo
 
@@ -39,7 +39,7 @@ flowchart LR
 - Dentro da FT-001: WS-C (painel) ∥ WS-A → WS-B (backend/simulador e depois firmware).
 - Depois da FT-001, podem correr em paralelo: FT-003 ∥ FT-004 ∥ FT-005 ∥ FT-006 ∥ FT-009 (frentes de arquivos disjuntos).
 - FT-008 só depois da FT-003: nada vai para a internet sem autenticação.
-- FT-010 pode ser feita a qualquer momento após a decisão P-08.
+- FT-010 pode ser feita em paralelo a qualquer feature (só toca `.github/` e documentação de operação).
 
 ## Etapa 2 (a especificar)
 
