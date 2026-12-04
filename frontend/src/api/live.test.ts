@@ -72,6 +72,25 @@ describe('tempo real', () => {
     expect(invalidate).not.toHaveBeenCalled()
     client.clear()
   })
+  it('command invalida histórico e resultado daquele pedido, sem afetar outras centrais', () => {
+    vi.stubGlobal('EventSource', Stream)
+    const client = new QueryClient()
+    const keys = [
+      ['commands', 'central-01', 5],
+      ['command', 'pedido'],
+      ['commands', 'outra', 5],
+      ['command', 'outro'],
+    ]
+    keys.forEach((key) => client.setQueryData(key, []))
+    const stop = connectLive(client, vi.fn(), false)
+    Stream.current.send(
+      'command',
+      JSON.stringify({ kind: 'command', device_id: 'central-01', cmd_id: 'pedido' }),
+    )
+    keys.forEach((key, index) => expect(client.getQueryState(key)?.isInvalidated).toBe(index < 2))
+    stop()
+    client.clear()
+  })
   it('registra avisos inválidos sem derrubar a conexão', () => {
     vi.stubGlobal('EventSource', Stream)
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})

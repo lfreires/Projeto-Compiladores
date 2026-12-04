@@ -1,8 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { queryKeys } from './queries'
+import { subscribeFixtureCommands } from './commandFixtures'
 
 export type LiveStatus = 'connecting' | 'connected' | 'unavailable' | 'fixtures'
-const STREAM_EVENTS = ['event', 'state', 'status', 'diag'] as const
+const STREAM_EVENTS = ['event', 'state', 'status', 'diag', 'command'] as const
 
 export function connectLive(
   client: QueryClient,
@@ -11,7 +12,12 @@ export function connectLive(
 ) {
   if (fixtures) {
     onStatus('fixtures')
-    return () => {}
+    return subscribeFixtureCommands((notice) => {
+      void client.invalidateQueries({ queryKey: queryKeys.commands(notice.device_id) })
+      void client.invalidateQueries({ queryKey: queryKeys.command(notice.cmd_id) })
+      void client.invalidateQueries({ queryKey: queryKeys.device(notice.device_id) })
+      void client.invalidateQueries({ queryKey: queryKeys.devices })
+    })
   }
   onStatus('connecting')
   const source = new EventSource('/api/stream')
@@ -36,6 +42,12 @@ export function connectLive(
         return
       }
       const id = data.device_id
+      if (data.kind === 'command') {
+        void client.invalidateQueries({ queryKey: queryKeys.commands(id) })
+        if ('cmd_id' in data && typeof data.cmd_id === 'string')
+          void client.invalidateQueries({ queryKey: queryKeys.command(data.cmd_id) })
+        else void client.invalidateQueries({ queryKey: ['command'] })
+      }
       void client.invalidateQueries({ queryKey: queryKeys.device(id) })
       void client.invalidateQueries({ queryKey: queryKeys.devices })
       void client.invalidateQueries({
