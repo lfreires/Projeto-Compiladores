@@ -69,5 +69,5 @@ Somente variáveis de ambiente (`app/core/config.py`). Nenhum valor sensível em
 
 | ID | Descrição | Tratamento |
 |---|---|---|
-| KI-01 | Python 3.13 rejeita o certificado de desenvolvimento do broker ("Missing Authority Key Identifier"): o backend não conecta ao Mosquitto. | FT-001 WS-A: incluir `SubjectKeyIdentifier` e `AuthorityKeyIdentifier` em `tools/dev_setup.py` e regenerar com `--force-certs`. |
+| KI-01 | ~~Python 3.13 rejeitava o certificado de desenvolvimento do broker ("Missing Authority Key Identifier").~~ | **Resolvido (FT-001 WS-A):** `tools/dev_setup.py` gera SKI/AKI; regenerar com `--force-certs`. |
 | KI-02 | O backend precisa rodar em contêiner Linux: `aiomqtt` não funciona com o event loop padrão do Windows. | Documentado; `docker compose` é o caminho oficial. |
