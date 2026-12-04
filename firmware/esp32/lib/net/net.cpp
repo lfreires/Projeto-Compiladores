@@ -11,8 +11,18 @@
 
 namespace {
 
+// Expõe os prazos do socket TLS, que a biblioteca não permite configurar diretamente.
+class GatewayMqttClient : public espMqttClientSecure {
+ public:
+  GatewayMqttClient() : espMqttClientSecure(espMqttClientTypes::UseInternalTask::NO) {}
+  void set_connect_timeouts(uint32_t tcp_s, uint32_t handshake_s) {
+    _client.client.setTimeout(tcp_s);
+    _client.client.setHandshakeTimeout(handshake_s);
+  }
+};
+
 // O cliente roda dentro da tarefa gateway (loop() chamado em net_service), não numa tarefa própria.
-espMqttClientSecure mqtt(espMqttClientTypes::UseInternalTask::NO);
+GatewayMqttClient mqtt;
 NetCallbacks callbacks{};
 
 // Espera progressiva: dobra a cada falha até o máximo; volta ao início no sucesso.
@@ -99,6 +109,7 @@ void net_init(const NetCallbacks& cb, const char* will_payload) {
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(false);  // a reconexão é feita aqui, com espera progressiva
 
+  mqtt.set_connect_timeouts(TCP_CONNECT_TIMEOUT_S, TLS_HANDSHAKE_TIMEOUT_S);
   mqtt.setCACert(MQTT_CA_CERT)
       .setServer(MQTT_HOST, MQTT_PORT)
       .setCredentials(DEVICE_ID, MQTT_PASSWORD)

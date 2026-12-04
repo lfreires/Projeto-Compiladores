@@ -30,7 +30,14 @@ constexpr uint32_t BACKOFF_INITIAL_MS = 1000;   // Wi-Fi e MQTT: 1 s, 2 s, 4 s..
 constexpr uint32_t BACKOFF_MAX_MS = 30000;
 constexpr uint32_t WIFI_ATTEMPT_TIMEOUT_MS = 10000;  // tempo dado a cada tentativa de associação
 constexpr uint16_t MQTT_KEEPALIVE_S = 15;
-constexpr uint32_t WDT_TIMEOUT_S = 10;
+// Conectar ao broker bloqueia a tarefa gateway (API síncrona do WiFiClientSecure). Os padrões da
+// biblioteca (30 s de TCP + 120 s de handshake) estourariam o watchdog com o broker fora do ar.
+constexpr uint32_t TCP_CONNECT_TIMEOUT_S = 3;
+constexpr uint32_t TLS_HANDSHAKE_TIMEOUT_S = 6;  // handshake medido na placa: ~2 a 4,5 s
+// Maior bloqueio legítimo = TCP + TLS (9 s); o watchdog precisa de folga acima disso.
+constexpr uint32_t WDT_TIMEOUT_S = 15;
+static_assert(WDT_TIMEOUT_S > TCP_CONNECT_TIMEOUT_S + TLS_HANDSHAKE_TIMEOUT_S + 3,
+              "o watchdog dispararia durante uma tentativa normal de conexão");
 constexpr uint32_t LED_BLINK_PERIOD_MS = 500;   // piscando = sem conexão com o broker
 
 // --- Tamanhos -------------------------------------------------------------------------------
