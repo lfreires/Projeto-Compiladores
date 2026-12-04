@@ -8,7 +8,9 @@ afterEach(() => {
 async function fixtures(scenario: string) {
   vi.stubEnv('VITE_USE_FIXTURES', 'true')
   vi.stubGlobal('window', { location: { search: `?fixture=${scenario}` } })
-  return import('./client')
+  const api = await import('./client')
+  await api.login('ana', 'exemplo')
+  return api
 }
 describe('modo fixtures', () => {
   it.each([

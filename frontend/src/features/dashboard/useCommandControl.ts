@@ -14,7 +14,12 @@ export function useCommandControl(
   const [attempt, setAttempt] = useState<CommandAttempt | null>(null)
   const [followId, setFollowId] = useState<string | null>(null)
   const sending = useRef(false)
-  const mutation = useCreateCommand()
+  const password = useRef<string | undefined>(undefined)
+  const mutation = useCreateCommand(() => {
+    const value = password.current
+    password.current = undefined
+    return value
+  })
   const client = useQueryClient()
   const tracked = useCommand(pending?.cmd_id ?? followId)
   const current = tracked.data ?? pending
@@ -44,19 +49,25 @@ export function useCommandControl(
     void client.invalidateQueries({ queryKey: queryKeys.devices })
   }, [client, device.id, current?.terminal, current?.cmd_id])
 
-  function send(request: CommandAttempt) {
-    if (sending.current || blocked) return
+  async function send(request: CommandAttempt, secret?: string): Promise<boolean> {
+    if (sending.current || blocked) return false
     sending.current = true
     setAttempt(request)
-    mutation.mutate(request, {
-      onSuccess: (command) => setFollowId(command.cmd_id),
-      onError: (error) => {
-        if (error instanceof ApiError && error.pendingCmdId) setFollowId(error.pendingCmdId)
-      },
-      onSettled: () => {
-        sending.current = false
-      },
-    })
+    password.current = secret
+    try {
+      const command = await mutation.mutateAsync(request)
+      setFollowId(command.cmd_id)
+      return true
+    } catch (error) {
+      if (error instanceof ApiError && error.pendingCmdId) {
+        setFollowId(error.pendingCmdId)
+        return true
+      }
+      return false
+    } finally {
+      password.current = undefined
+      sending.current = false
+    }
   }
 
   return {
@@ -68,12 +79,12 @@ export function useCommandControl(
     busy,
     blocked,
     availability,
-    start: (confirmed = false) => {
-      if (sending.current || blocked || retryAvailable || !availability.type) return
-      send(commandAttempt(device.id, availability.type, confirmed))
+    start: (confirmed = false, secret?: string) => {
+      if (sending.current || blocked || retryAvailable || !availability.type)
+        return Promise.resolve(false)
+      return send(commandAttempt(device.id, availability.type, confirmed), secret)
     },
-    retry: () => {
-      if (attempt) send(attempt)
-    },
+    retry: (secret?: string) => (attempt ? send(attempt, secret) : Promise.resolve(false)),
+    retryType: retryAvailable ? attempt?.body.type : undefined,
   }
 }

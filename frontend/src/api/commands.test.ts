@@ -88,18 +88,21 @@ describe('cliente de comandos', () => {
 })
 
 describe('pedido preparado pelo controle', () => {
-  it('não prepara nem envia DISARM sem a confirmação explícita', () => {
+  it('não prepara nem envia DISARM sem a confirmação explícita', async () => {
     const send = vi.fn()
     expect(() => commandAttempt('central-01', 'DISARM')).toThrow('Confirme')
-    expect(() =>
+    await expect(
       submitCommandAttempt({ deviceId: 'central-01', body: { ...body, type: 'DISARM' } }, send),
-    ).toThrow('Confirme')
+    ).rejects.toThrow('Confirme')
     expect(send).not.toHaveBeenCalled()
   })
   it('só envia DISARM com confirm true', async () => {
     const attempt = commandAttempt('central-01', 'DISARM', true)
-    const send = vi.fn().mockResolvedValue(confirmed)
-    await submitCommandAttempt(attempt, send)
+    const send = vi.fn().mockImplementation(async (_id, body) => {
+      expect(body).toMatchObject({ type: 'DISARM', confirm: true, password: 'exemplo' })
+      return confirmed
+    })
+    await submitCommandAttempt(attempt, send, 'exemplo')
     expect(send).toHaveBeenCalledWith(
       'central-01',
       expect.objectContaining({ type: 'DISARM', confirm: true }),
@@ -132,12 +135,14 @@ describe('ciclo local em fixtures', () => {
       const fetch = vi.fn()
       vi.stubGlobal('fetch', fetch)
       const api = await import('./client')
+      await api.login('ana', 'exemplo')
       const device = (await api.getDevices())[0]
       const request = {
         ...body,
         cmd_id: crypto.randomUUID(),
         type: 'DISARM' as const,
         confirm: true,
+        password: 'exemplo',
       }
       expect(await api.createCommand(device.id, request)).toMatchObject({
         status: 'PENDING',

@@ -77,6 +77,19 @@ export const commandReason = (value: string | null) =>
 export const commandTypeLabel = (value: components['schemas']['CommandType']) =>
   value === 'ARM' ? 'Armar' : 'Desarmar'
 
+export const roleLabel = (role: string | undefined) =>
+  role === 'admin' ? 'Admin' : role === 'morador' ? 'Morador' : (role ?? 'Não informado')
+const auditActions: Record<string, string> = {
+  login: 'Entrada no painel',
+  login_failed: 'Falha no login',
+  login_blocked: 'Login bloqueado',
+  logout: 'Saída do painel',
+  command: 'Comando solicitado',
+  disarm_password_failed: 'Senha incorreta no desarme',
+}
+export const auditActionLabel = (action: string) =>
+  Object.hasOwn(auditActions, action) ? auditActions[action] : action
+
 function lookup(table: Record<string, Presentation>, value: string | null): Presentation {
   if (!value) return { label: 'Sem dados', tone: 'muted', icon: CircleHelp }
   return Object.hasOwn(table, value)

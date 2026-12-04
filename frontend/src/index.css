@@ -95,6 +95,9 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 @theme inline {
+  --color-ok: var(--ok);
+  --color-alarm: var(--alarm);
+  --color-warning: var(--warning);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);

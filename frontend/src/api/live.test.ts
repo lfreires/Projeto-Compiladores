@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
 import { connectLive } from './live'
+import { bindSessionCache, resumeSession, sessionRevoked } from './session'
 
 class Stream extends EventTarget {
   static current: Stream
@@ -18,6 +19,7 @@ class Stream extends EventTarget {
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  resumeSession()
 })
 describe('tempo real', () => {
   it('não abre SSE em fixtures', () => {
@@ -57,6 +59,7 @@ describe('tempo real', () => {
   )
   it('indica queda e reconexão, recupera dados e remove listeners', () => {
     vi.stubGlobal('EventSource', Stream)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}')))
     const client = new QueryClient()
     const invalidate = vi.spyOn(client, 'invalidateQueries')
     const status = vi.fn()
@@ -71,6 +74,27 @@ describe('tempo real', () => {
     Stream.current.send('event', '{"kind":"event","device_id":"central-01"}')
     expect(invalidate).not.toHaveBeenCalled()
     client.clear()
+  })
+  it('consulta a sessão ao cair o SSE, revoga o acesso em 401 e fecha o stream', async () => {
+    vi.stubGlobal('EventSource', Stream)
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(new Response('{"detail":"não autenticado"}', { status: 401 }))
+    vi.stubGlobal('fetch', fetch)
+    const client = new QueryClient()
+    const unbind = bindSessionCache(client)
+    client.setQueryData(['devices'], [{ id: 'central-01' }])
+    const stop = connectLive(client, vi.fn(), false)
+    Stream.current.onerror?.()
+    await vi.waitFor(() => expect(sessionRevoked()).toBe(true))
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/auth/me',
+      expect.objectContaining({ credentials: 'same-origin' }),
+    )
+    expect(client.getQueryCache().getAll()).toHaveLength(0)
+    await vi.waitFor(() => expect(Stream.current.close).toHaveBeenCalled())
+    stop()
+    unbind()
   })
   it('command invalida histórico e resultado daquele pedido, sem afetar outras centrais', () => {
     vi.stubGlobal('EventSource', Stream)

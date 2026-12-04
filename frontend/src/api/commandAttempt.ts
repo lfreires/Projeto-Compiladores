@@ -2,7 +2,7 @@ import type { components } from './schema'
 
 export type CommandAttempt = {
   deviceId: string
-  body: components['schemas']['CommandCreate']
+  body: Omit<components['schemas']['CommandCreate'], 'password'>
 }
 
 export function commandAttempt(
@@ -14,14 +14,22 @@ export function commandAttempt(
   return { deviceId, body: { cmd_id: crypto.randomUUID(), type, confirm: confirmed } }
 }
 
-export function submitCommandAttempt(
+export async function submitCommandAttempt(
   attempt: CommandAttempt,
   send: (
     deviceId: string,
     body: components['schemas']['CommandCreate'],
   ) => Promise<components['schemas']['CommandOut']>,
+  password?: string,
 ) {
   if (attempt.body.type === 'DISARM' && !attempt.body.confirm)
     throw new Error('Confirme o desarme antes de enviar.')
-  return send(attempt.deviceId, attempt.body)
+  if (attempt.body.type === 'DISARM' && !password)
+    throw new Error('Informe sua senha para desarmar.')
+  const body = { ...attempt.body, ...(attempt.body.type === 'DISARM' ? { password } : {}) }
+  try {
+    return await send(attempt.deviceId, body)
+  } finally {
+    delete body.password
+  }
 }

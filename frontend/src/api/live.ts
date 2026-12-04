@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { queryKeys } from './queries'
+import { meOptions, queryKeys } from './queries'
 import { subscribeFixtureCommands } from './commandFixtures'
+import { sessionRevoked } from './session'
 
 export type LiveStatus = 'connecting' | 'connected' | 'unavailable' | 'fixtures'
 const STREAM_EVENTS = ['event', 'state', 'status', 'diag', 'command'] as const
@@ -21,12 +22,28 @@ export function connectLive(
   }
   onStatus('connecting')
   const source = new EventSource('/api/stream')
+  let stopped = false
+  let checking = false
   source.onopen = () => {
     onStatus('connected')
     // Uma reconexão pode ter perdido avisos durante a queda.
     void client.invalidateQueries()
   }
-  source.onerror = () => onStatus('unavailable')
+  source.onerror = () => {
+    if (stopped) return
+    onStatus('unavailable')
+    if (checking) return
+    checking = true
+    void client
+      .fetchQuery({ ...meOptions(), staleTime: 0 })
+      .catch(() => {
+        if (sessionRevoked()) source.close()
+        else onStatus('unavailable')
+      })
+      .finally(() => {
+        checking = false
+      })
+  }
   const receive = (message: MessageEvent<string>) => {
     try {
       const data: unknown = JSON.parse(message.data)
@@ -61,6 +78,7 @@ export function connectLive(
   }
   STREAM_EVENTS.forEach((kind) => source.addEventListener(kind, receive))
   return () => {
+    stopped = true
     STREAM_EVENTS.forEach((kind) => source.removeEventListener(kind, receive))
     source.close()
   }
