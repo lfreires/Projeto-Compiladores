@@ -76,3 +76,4 @@ O `cmd_id` (UUID) é gerado pelo painel, o que torna o POST idempotente. `cmd` n
 | 2026-12-04 | WS-B | `pio run -e debug -e release` | Compilam sem avisos do projeto; debug RAM 20,1% / flash 77,1% |
 | 2026-12-04 | WS-B | `tools/test_firmware_native.ps1` | 34 testes Unity: guarda de comandos (validade, repetido, sem relógio, histórico limitado), ISO-8601, decodificação do `cmd` do contrato, `cmd_result` |
 | 2026-12-04 | WS-B | `pio check -e debug` | Sem defeitos |
+| 2026-12-04 | WS-B | Gravação na ESP32 para ensaio de bancada | **Pendente:** placa fora do alcance; firmware com comandos ainda não gravado. Falta validar na placa CA-1, CA-3, CA-4, CA-7, CA-8 e CA-10 |
