@@ -33,7 +33,7 @@ estatísticas e filtros (FT-005), segundo canal (FT-006), IA (FT-007), GCP (FT-0
 |---|---|---|---|
 | WS-A Backend + simulador | `ft-001/ws-a-backend` | `backend/**`, `tools/**`, `infra/local/**` | IN_PROGRESS |
 | WS-B Firmware | `ft-001/ws-b-firmware` | `firmware/esp32/**` | READY |
-| WS-C Painel | `ft-001/ws-c-frontend` | `frontend/**` | READY |
+| WS-C Painel | `ft-001/ws-c-frontend` | `frontend/**` | IN_REVIEW |
 
 Ordem e paralelismo: WS-C começa imediatamente usando as fixtures de `contracts/api/examples/`.
 WS-A vem antes de WS-B (o firmware precisa de broker e backend funcionando para ser validado).
@@ -148,3 +148,8 @@ Os gatilhos avançados (falhas, cenários simultâneos) são da FT-004 (P-07).
 |---|---|---|---|
 | 2026-12-03 | WS-A | `cd backend && uv run ruff check . && uv run pytest` | ruff ok; 30 testes passando |
 | 2026-12-03 | WS-A | Backend em Docker: `GET /api/health` | API ok; `mqtt_connected: false` (KI-01) |
+| 2026-12-04 | WS-C | `cd frontend; pnpm install; pnpm gen:api` | Dependências instaladas; tipos gerados do OpenAPI existente; contrato preservado. |
+| 2026-12-04 | WS-C | Primeira execução de `pnpm lint` e `pnpm test` | Lint apontou exportação não componente no Button; 1 de 38 testes falhou por reutilização do corpo de Response no mock HTTP. Ambos corrigidos e reexecutados abaixo. |
+| 2026-12-04 | WS-C | `cd frontend; pnpm gen:api; pnpm lint; pnpm test; pnpm build` (nova rodada de lint/test/build após inclusão do teste de contraste) | Geração ok; ESLint com zero avisos; 60 testes em 5 arquivos aprovados; TypeScript strict e build Vite aprovados sem avisos. Cobertura de estados, tipos de evento, sensores, fixtures, filtros, falhas HTTP, SSE/reconexão e 22 pares de contraste de texto AA. |
+| 2026-12-04 | WS-C | `$env:VITE_USE_FIXTURES='true'; pnpm dev --port 5173 --strictPort`; inspeção de `/` e `/historico` com `?fixture=alarm`, `offline` e `empty`, temas escuro/claro, 375 px e 1440 px | 24 combinações de rota/cenário/tema/tamanho verificadas; sem rolagem horizontal. Alarme/pendência/isolamento e TESTE visíveis; offline preserva estado e avisa Desatualizado; cenário vazio aguarda retrato e não inventa zonas. Histórico usa cartões no celular e tabela no desktop. Menu móvel, navegação preservando cenário, alternância de tema, filtro de testes (4 → 2 eventos) e foco por teclado verificados. Grade intermediária de 2 colunas verificada em 800 px. Console sem erros/avisos na inspeção. |
+| 2026-12-04 | WS-C | Integração com backend, simulador e ESP32 reais — não executada nesta frente | Pendente demonstrar CA-3 ponta a ponta (até 2 s) e CA-7 com LWT/75 s reais. Fixtures e testes isolados de SSE não substituem essa validação. CA-12 demonstrado em fixtures; revisão da frente pendente. |
