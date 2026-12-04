@@ -1,0 +1,58 @@
+// Configuração central do firmware: todos os pinos, tempos e tamanhos ficam aqui.
+// Unidade sempre no nome (_MS, _S, _BYTES). Pinagem explicada em docs/hardware/ESP32_PINOUT.md.
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include "secrets.h"  // gerado por tools/dev_setup.py (fora do Git); modelo em secrets.example.h
+
+// --- Identidade -----------------------------------------------------------------------------
+#define FW_VERSION "0.1.0"
+
+// --- Tópicos MQTT (contrato v1, seção 2) ---------------------------------------------------------
+#define TOPIC_ROOT "perimeter/v1/" DEVICE_ID
+#define TOPIC_EVENT TOPIC_ROOT "/event"
+#define TOPIC_STATE TOPIC_ROOT "/state"
+#define TOPIC_STATUS TOPIC_ROOT "/status"
+#define TOPIC_DIAG TOPIC_ROOT "/diag"
+
+// --- Pinos ----------------------------------------------------------------------------------
+constexpr uint8_t PIN_STATUS_LED = 2;
+constexpr uint8_t PIN_BUTTONS[4] = {32, 33, 25, 26};  // zonas 1..4, botão para GND
+
+// --- Tempos ---------------------------------------------------------------------------------
+constexpr uint32_t BUTTON_SCAN_PERIOD_MS = 10;
+constexpr uint32_t BUTTON_DEBOUNCE_MS = 30;
+constexpr uint32_t GATEWAY_TICK_MS = 50;        // espera máxima por um retrato a cada iteração
+constexpr uint32_t DIAG_PERIOD_MS = 30000;      // heartbeat de aplicação (backend: stale = 2,5x)
+constexpr uint32_t BACKOFF_INITIAL_MS = 1000;   // Wi-Fi e MQTT: 1 s, 2 s, 4 s...
+constexpr uint32_t BACKOFF_MAX_MS = 30000;
+constexpr uint32_t WIFI_ATTEMPT_TIMEOUT_MS = 10000;  // tempo dado a cada tentativa de associação
+constexpr uint16_t MQTT_KEEPALIVE_S = 15;
+// Conectar ao broker bloqueia a tarefa gateway (API síncrona do WiFiClientSecure). Os padrões da
+// biblioteca (30 s de TCP + 120 s de handshake) estourariam o watchdog com o broker fora do ar.
+constexpr uint32_t TCP_CONNECT_TIMEOUT_S = 3;
+constexpr uint32_t TLS_HANDSHAKE_TIMEOUT_S = 6;  // handshake medido na placa: ~2 a 4,5 s
+// Maior bloqueio legítimo = TCP + TLS (9 s); o watchdog precisa de folga acima disso.
+constexpr uint32_t WDT_TIMEOUT_S = 15;
+static_assert(WDT_TIMEOUT_S > TCP_CONNECT_TIMEOUT_S + TLS_HANDSHAKE_TIMEOUT_S + 3,
+              "o watchdog dispararia durante uma tentativa normal de conexão");
+constexpr uint32_t LED_BLINK_PERIOD_MS = 500;   // piscando = sem conexão com o broker
+
+// --- Tamanhos -------------------------------------------------------------------------------
+constexpr uint8_t REPORT_QUEUE_LENGTH = 16;
+constexpr uint32_t STATE_PAYLOAD_MAX_BYTES = 768;
+constexpr uint32_t SMALL_PAYLOAD_MAX_BYTES = 384;  // status, diag, event
+constexpr size_t OUTBOX_FLUSH_BATCH = 4;           // publicações da fila por iteração
+
+// --- Tarefas (FreeRTOS) ------------------------------------------------------------------------
+constexpr uint32_t GATEWAY_TASK_STACK_BYTES = 8192;  // TLS + JSON
+constexpr uint8_t GATEWAY_TASK_PRIORITY = 3;
+constexpr uint32_t DEBUG_TASK_STACK_BYTES = 4096;
+constexpr uint8_t DEBUG_TASK_PRIORITY = 2;
+
+// --- Relógio --------------------------------------------------------------------------------
+#define NTP_SERVER_1 "pool.ntp.org"
+#define NTP_SERVER_2 "time.google.com"
+constexpr int64_t CLOCK_VALID_AFTER_EPOCH_S = 1700000000;  // antes disso o relógio não sincronizou

@@ -16,7 +16,7 @@
 |---|---|
 | Backend | `cd backend; uv run ruff check .; uv run pytest` |
 | Frontend | `cd frontend; pnpm lint; pnpm test; pnpm build` |
-| Firmware | `cd firmware/esp32; pio run -e debug -e release; pio test -e native` |
+| Firmware | `cd firmware/esp32; pio run -e debug -e release; pio check -e debug` + testes `native` (`tools/test_firmware_native.ps1` no Windows) |
 | Contratos | `cd backend; uv run pytest tests/test_contract_examples.py tests/test_api_examples.py` |
 
 ## Princípios
