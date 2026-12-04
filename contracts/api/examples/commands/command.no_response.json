@@ -1,0 +1,14 @@
+{
+  "cmd_id": "c4d5e6f7-0a1b-4c2d-8e3f-9a0b1c2d3e4f",
+  "device_id": "central-01",
+  "type": "ARM",
+  "status": "NO_RESPONSE",
+  "terminal": true,
+  "reason": "gateway_silent",
+  "requested_by": "painel",
+  "issued_at": "2026-12-04T14:30:00.000Z",
+  "expires_at": "2026-12-04T14:30:15.000Z",
+  "forwarded_at": null,
+  "completed_at": "2026-12-04T14:30:15.000Z",
+  "central_state": null
+}
