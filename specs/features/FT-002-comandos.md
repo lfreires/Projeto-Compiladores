@@ -80,3 +80,8 @@ O `cmd_id` (UUID) é gerado pelo painel, o que torna o POST idempotente. `cmd` n
 | 2026-12-04 | WS-A | Revisão cruzada, item 1: resposta do gateway antes do `commit` | Reproduzido (teste de publicador que responde na hora: resposta descartada no código antigo). Correção: grava e confirma antes de publicar; falha do broker remove o registro (503) |
 | 2026-12-04 | WS-A | Revisão cruzada, item 4: dois pedidos simultâneos com o mesmo `cmd_id` | Teste com barreira (os dois passam das verificações antes de gravar): o código antigo caía no caminho de 409; o corrigido devolve o mesmo comando ao perdedor, publicação única |
 | 2026-12-04 | WS-A | `uv run pytest tests/integration/test_commands_service.py` (com `TEST_DATABASE_URL`) | 14 passando |
+| 2026-12-04 | WS-B | Revisão cruzada, item 2: `cmd` entregue em fragmentos | Novo módulo puro `message_assembler` (buffer fixo de 512 bytes); 7 testes: inteiro, dois fragmentos, fora de ordem, sem início, grande demais, reinício, além do total |
+| 2026-12-04 | WS-B | Revisão cruzada, item 3: campos obrigatórios e datas | `issued_at` e `requested_by` exigidos; 31/02, 29/02 em ano comum e 29/02/2100 recusados; 29/02/2000 e 2028 aceitos |
+| 2026-12-04 | WS-B | Revisão cruzada, item 5: UUID em maiúsculas | `cmd_id` normalizado na decodificação e comparado em minúsculas no guarda: o mesmo UUID em caixa alta é `DUPLICATE` |
+| 2026-12-04 | WS-B | `tools/test_firmware_native.ps1` antes e depois | Com o `codec`/`command_guard` antigos a suíte falha (saída 1); com as correções, 45 testes passando |
+| 2026-12-04 | WS-B | `pio run -e debug -e release`; `pio check -e debug` | Builds ok sem avisos do projeto; cppcheck sem defeitos |

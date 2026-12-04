@@ -108,6 +108,15 @@ int64_t days_from_civil(int64_t year, unsigned month, unsigned day) {
   return era * 146097 + static_cast<int64_t>(doe) - 719468;
 }
 
+bool is_leap_year(int year) { return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0; }
+
+int days_in_month(int year, int month) {
+  static constexpr int DAYS[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  return month == 2 && is_leap_year(year) ? 29 : DAYS[month - 1];
+}
+
+constexpr size_t REQUESTED_BY_MAX_LEN = 64;  // contrato: requested_by tem no máximo 64 caracteres
+
 bool is_uuid(const char* text) {
   if (strlen(text) != CMD_ID_LEN) return false;
   for (uint8_t i = 0; i < CMD_ID_LEN; ++i) {
@@ -128,8 +137,9 @@ bool codec_parse_iso8601_ms(const char* text, int64_t* out_ms) {
              &consumed) != 6 || consumed != 19) {
     return false;
   }
-  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 60) {
-    return false;
+  if (month < 1 || month > 12 || day < 1 || day > days_in_month(year, month) || hour > 23 ||
+      minute > 59 || second > 59) {
+    return false;  // ex.: 31/02 ou 29/02 em ano não bissexto
   }
   const char* rest = text + consumed;
   int millis = 0;
@@ -155,16 +165,23 @@ DecodeStatus codec_decode_command(const char* json, size_t length, DecodedComman
     return DecodeStatus::BadPayload;
   }
   const char* cmd_id = doc["cmd_id"] | "";
-  if (is_uuid(cmd_id)) {
-    strncpy(out->cmd_id, cmd_id, CMD_ID_LEN);
-    out->cmd_id[CMD_ID_LEN] = '\0';
-  } else {
-    return DecodeStatus::BadPayload;
+  if (!is_uuid(cmd_id)) return DecodeStatus::BadPayload;
+  // Forma canônica (minúsculas): o mesmo UUID escrito de outro jeito é o mesmo comando.
+  for (uint8_t i = 0; i < CMD_ID_LEN; ++i) {
+    out->cmd_id[i] = static_cast<char>(tolower(static_cast<unsigned char>(cmd_id[i])));
   }
+  out->cmd_id[CMD_ID_LEN] = '\0';
+
+  // Todos os campos obrigatórios do contrato (perimeter.cmd/1), não só os que o gateway usa.
   const char* schema = doc["schema"] | "";
   const char* type = doc["type"] | "";
+  const char* requested_by = doc["requested_by"] | "";
+  const size_t requested_by_len = strlen(requested_by);
+  int64_t issued_at_ms = 0;
   if (strcmp(schema, "perimeter.cmd/1") != 0 || !command_type_parse(type, &out->type) ||
-      !codec_parse_iso8601_ms(doc["expires_at"] | "", &out->expires_at_ms)) {
+      !codec_parse_iso8601_ms(doc["issued_at"] | "", &issued_at_ms) ||
+      !codec_parse_iso8601_ms(doc["expires_at"] | "", &out->expires_at_ms) ||
+      !doc["requested_by"].is<const char*>() || requested_by_len > REQUESTED_BY_MAX_LEN) {
     return DecodeStatus::BadPayload;
   }
   return DecodeStatus::Ok;

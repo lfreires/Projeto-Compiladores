@@ -70,8 +70,17 @@ static void test_history_is_bounded_and_forgets_oldest() {
   TEST_ASSERT_EQUAL(static_cast<int>(CommandOutcome::Forwarded), static_cast<int>(v.outcome));
 }
 
+static void test_same_uuid_in_other_case_is_duplicate() {  // revisão da FT-002: item 5
+  command_guard_check(command(ID_A, NOW_MS + 15000), true, NOW_MS);
+  const GuardVerdict v =
+      command_guard_check(command("6F1C2B9E-3D4A-4B8E-9A51-2C7D8E9F0A12", NOW_MS + 15000), true,
+                          NOW_MS);
+  TEST_ASSERT_EQUAL(static_cast<int>(CommandOutcome::Duplicate), static_cast<int>(v.outcome));
+}
+
 int main() {
   UNITY_BEGIN();
+  RUN_TEST(test_same_uuid_in_other_case_is_duplicate);
   RUN_TEST(test_valid_command_is_forwarded);
   RUN_TEST(test_expired_command_is_not_forwarded);
   RUN_TEST(test_expiry_boundary_is_expired);

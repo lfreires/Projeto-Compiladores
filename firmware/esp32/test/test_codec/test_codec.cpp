@@ -187,8 +187,52 @@ static void test_cmd_result_stages_and_optional_fields() {
   TEST_ASSERT_EQUAL_STRING("debug_refused", doc["reason"]);
 }
 
+// --- Revisão da FT-002: item 3 (campos obrigatórios e datas) e item 5 (UUID) ---------------------
+
+static DecodeStatus decode(const char* json, DecodedCommand* out) {
+  return codec_decode_command(json, strlen(json), out);
+}
+
+static void test_command_without_required_fields_is_bad_payload() {
+  DecodedCommand c;
+  const char* no_issued_at =
+      "{\"schema\":\"perimeter.cmd/1\",\"cmd_id\":\"6f1c2b9e-3d4a-4b8e-9a51-2c7d8e9f0a12\","
+      "\"type\":\"ARM\",\"expires_at\":\"2026-12-03T14:20:15.000Z\",\"requested_by\":\"x\"}";
+  TEST_ASSERT_EQUAL(static_cast<int>(DecodeStatus::BadPayload),
+                    static_cast<int>(decode(no_issued_at, &c)));
+  const char* no_requested_by =
+      "{\"schema\":\"perimeter.cmd/1\",\"cmd_id\":\"6f1c2b9e-3d4a-4b8e-9a51-2c7d8e9f0a12\","
+      "\"type\":\"ARM\",\"issued_at\":\"2026-12-03T14:20:00.000Z\","
+      "\"expires_at\":\"2026-12-03T14:20:15.000Z\"}";
+  TEST_ASSERT_EQUAL(static_cast<int>(DecodeStatus::BadPayload),
+                    static_cast<int>(decode(no_requested_by, &c)));
+}
+
+static void test_impossible_dates_are_rejected() {
+  int64_t ms = 0;
+  TEST_ASSERT_FALSE(codec_parse_iso8601_ms("2026-02-31T00:00:00Z", &ms));
+  TEST_ASSERT_FALSE(codec_parse_iso8601_ms("2026-02-29T00:00:00Z", &ms));  // 2026 não é bissexto
+  TEST_ASSERT_FALSE(codec_parse_iso8601_ms("2026-04-31T00:00:00Z", &ms));
+  TEST_ASSERT_FALSE(codec_parse_iso8601_ms("2100-02-29T00:00:00Z", &ms));  // múltiplo de 100
+  TEST_ASSERT_TRUE(codec_parse_iso8601_ms("2000-02-29T00:00:00Z", &ms));   // múltiplo de 400
+  TEST_ASSERT_TRUE(codec_parse_iso8601_ms("2028-02-29T23:59:59Z", &ms));
+}
+
+static void test_cmd_id_is_normalized_to_lowercase() {
+  const char* upper =
+      "{\"schema\":\"perimeter.cmd/1\",\"cmd_id\":\"6F1C2B9E-3D4A-4B8E-9A51-2C7D8E9F0A12\","
+      "\"type\":\"ARM\",\"issued_at\":\"2026-12-03T14:20:00.000Z\","
+      "\"expires_at\":\"2026-12-03T14:20:15.000Z\",\"requested_by\":\"painel\"}";
+  DecodedCommand c;
+  TEST_ASSERT_EQUAL(static_cast<int>(DecodeStatus::Ok), static_cast<int>(decode(upper, &c)));
+  TEST_ASSERT_EQUAL_STRING("6f1c2b9e-3d4a-4b8e-9a51-2c7d8e9f0a12", c.cmd_id);
+}
+
 int main() {
   UNITY_BEGIN();
+  RUN_TEST(test_command_without_required_fields_is_bad_payload);
+  RUN_TEST(test_impossible_dates_are_rejected);
+  RUN_TEST(test_cmd_id_is_normalized_to_lowercase);
   RUN_TEST(test_zone_event_matches_contract_example);
   RUN_TEST(test_central_event_has_no_zone_and_null_ts_without_clock);
   RUN_TEST(test_state_has_four_zones_and_optional_sensors);

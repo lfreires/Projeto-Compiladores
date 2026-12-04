@@ -25,6 +25,7 @@ firmware/esp32/
 │   ├── event_outbox/     fila de saída com reenvio até PUBACK (puro)
 │   ├── event_source/     interface comum das origens (retratos e, no sentido contrário, comandos)
 │   ├── command_guard/    validação de comandos: repetido, relógio, validade (puro)
+│   ├── message_assembler/ remonta payloads MQTT entregues em fragmentos (puro)
 │   ├── debug_source/     botões + console serial (só no build debug)
 │   ├── device_info/      boot_id (NVS), motivo do reset, versão, relógio SNTP
 │   ├── net/              Wi-Fi + sessão MQTT (espMqttClientSecure)
@@ -102,8 +103,12 @@ demais só se comunicam pela `report_queue`. Sem mutex, sem dados compartilhados
 
 ## 7.1 Comandos (FT-002)
 
-1. `net` assina `perimeter/v1/{device_id}/cmd` a cada sessão e entrega a mensagem à tarefa `gateway`.
-2. `codec_decode_command` lê o contrato; `command_guard_check` decide o estágio RECEIVED:
+1. `net` assina `perimeter/v1/{device_id}/cmd` a cada sessão; `message_assembler` junta os
+   fragmentos que a biblioteca MQTT entregar (buffer fixo de 512 bytes) e só a mensagem completa
+   segue para a tarefa `gateway`.
+2. `codec_decode_command` exige todos os campos do contrato (inclusive `issued_at` e
+   `requested_by`), recusa datas impossíveis e normaliza o `cmd_id` para minúsculas;
+   `command_guard_check` decide o estágio RECEIVED:
    repetido → `DUPLICATE`; sem relógio → `INVALID` (`clock_not_synced`, D-016); vencido →
    `EXPIRED`; caso contrário → `FORWARDED`. O resultado vai pela outbox (`cmd_result`).
 3. Comando `FORWARDED` segue para a origem pela `event_source`; a resposta da central volta pelo

@@ -6,6 +6,7 @@
 
 #include "app_config.h"
 #include "device_info.h"
+#include "message_assembler.h"
 
 [[maybe_unused]] static const char* TAG = "net";
 
@@ -69,13 +70,20 @@ void on_mqtt_disconnected(espMqttClientTypes::DisconnectReason reason) {
 void on_mqtt_message(const espMqttClientTypes::MessageProperties& /*properties*/,
                      const char* topic, const uint8_t* payload, size_t length, size_t index,
                      size_t total) {
-  // Comandos são pequenos: uma mensagem fragmentada não é um comando válido.
-  if (index != 0 || length != total) {
-    ESP_LOGW(TAG, "fragmented message ignored topic=%s total=%u", topic,
-             static_cast<unsigned>(total));
-    return;
+  // A biblioteca pode entregar o payload em fragmentos: só repassa a mensagem completa.
+  switch (message_assembler_feed(payload, length, index, total)) {
+    case AssembleResult::Incomplete:
+      return;
+    case AssembleResult::Rejected:
+      ESP_LOGW(TAG, "message discarded topic=%s total=%u (too big or out of order)", topic,
+               static_cast<unsigned>(total));
+      return;
+    case AssembleResult::Complete:
+      if (callbacks.on_command) {
+        callbacks.on_command(message_assembler_data(), message_assembler_length());
+      }
+      return;
   }
-  if (callbacks.on_command) callbacks.on_command(reinterpret_cast<const char*>(payload), length);
 }
 
 void on_mqtt_published(uint16_t packet_id) {
