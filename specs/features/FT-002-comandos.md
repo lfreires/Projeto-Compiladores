@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Status | DRAFT — aguardando aprovação desta spec e do contrato v0.2 para virar READY |
+| Status | READY |
 | Requisitos | RF-13 (nenhum comando antigo após reboot), RF-18, RF-19, RF-20 (confirmação no painel; autenticação na FT-003) |
 | Contratos | [MQTT v1](../../contracts/mqtt/README.md) `cmd` e `cmd_result` (motivos padronizados na seção 5.6) · [API v0.2 — Comandos](../../contracts/api/README.md#comandos-ft-002) e fixtures em `contracts/api/examples/commands/` |
 | Depende de | FT-001 |
@@ -36,9 +36,9 @@ O `cmd_id` (UUID) é gerado pelo painel, o que torna o POST idempotente. `cmd` n
 
 | Frente | Branch | Arquivos/módulos (exclusivos) | Status |
 |---|---|---|---|
-| WS-A Backend + simulador | `ft-002/ws-a-backend` | `backend/**` (módulo `commands`), `tools/simulate_device.py`, `contracts/api/**` | READY após aprovação |
-| WS-B Firmware | `ft-002/ws-b-firmware` | `firmware/esp32/**` | READY após aprovação |
-| WS-C Painel | `ft-002/ws-c-frontend` | `frontend/**` | READY após o contrato da API |
+| WS-A Backend + simulador | `ft-002/ws-a-backend` | `backend/**` (módulo `commands`), `tools/simulate_device.py`, `contracts/api/**` | READY |
+| WS-B Firmware | `ft-002/ws-b-firmware` | `firmware/esp32/**` | READY |
+| WS-C Painel | `ft-002/ws-c-frontend` | `frontend/**` | READY |
 
 - **WS-A:** tabela `commands`; `POST /api/devices/{id}/commands`, `GET /api/devices/{id}/commands`,
   `GET /api/commands/{cmd_id}`; publicação MQTT; ingestão de `cmd_result`; varredura de expiração;

@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Status | DRAFT — aguardando aprovação desta spec para virar READY |
+| Status | READY |
 | Requisitos | RNF-04 (nenhum segredo versionado), RNF-11 (reprodutibilidade), apoio a RNF-07 |
 | Depende de | D-018 (repositório existe) |
 | Decisões | D-012 (integração por pull request), D-018 |
@@ -37,7 +37,7 @@ e reportada, não contornada.
 
 | Frente | Branch | Arquivos/módulos (exclusivos) | Status |
 |---|---|---|---|
-| WS-A CI | `ft-010/ws-a-ci` | `.github/workflows/**`, `docs/operations/CI.md`, selo no `README.md` | DRAFT |
+| WS-A CI | `ft-010/ws-a-ci` | `.github/workflows/**`, `docs/operations/CI.md`, selo no `README.md` | READY |
 
 ## Restrições
 - Nenhum segredo real no workflow: o firmware compila com `secrets.example.h`; o Postgres do CI usa
