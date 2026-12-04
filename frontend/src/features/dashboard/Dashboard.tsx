@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router'
 import { ArrowUpRight } from 'lucide-react'
-import { useDevice, useEvents } from '../../api/queries'
+import { useCommands, useDevice, useEvents } from '../../api/queries'
 import { DeviceSelector } from '../../app/DeviceSelector'
 import { useDeviceSelection } from '../../app/useDeviceSelection'
 import { LoadingState } from '../../components/LoadingState'
@@ -10,10 +10,13 @@ import { CentralCard } from './CentralCard'
 import { IncidentBanner } from './IncidentBanner'
 import { ZoneGrid } from './ZoneGrid'
 import { EventTable } from '../history/EventTable'
+import { CommandControls } from './CommandControls'
+import { CommandHistory } from './CommandHistory'
 
 export function Dashboard() {
   const { deviceId, devices, onDeviceChange } = useDeviceSelection()
   const device = useDevice(deviceId)
+  const commands = useCommands(deviceId)
   const events = useEvents({ device_id: deviceId, limit: 10, include_test: true })
   const location = useLocation()
 
@@ -32,11 +35,31 @@ export function Dashboard() {
           <ErrorState retry={() => void device.refetch()} />
         ) : (
           <>
-            <CentralCard device={device.data} />
+            <CentralCard device={device.data}>
+              <CommandControls
+                key={deviceId}
+                device={device.data}
+                pending={commands.data?.find((command) => !command.terminal)}
+                commandsReady={commands.isSuccess}
+              />
+            </CentralCard>
             {device.data.open_incident && <IncidentBanner incident={device.data.open_incident} />}
             <ZoneGrid device={device.data} />
           </>
         )}
+        <section aria-label="Últimos comandos">
+          <h2 className="section-title mb-4">Últimos comandos</h2>
+          {commands.isPending ? (
+            <LoadingState />
+          ) : commands.isError ? (
+            <ErrorState
+              message="Não foi possível carregar os comandos."
+              retry={() => void commands.refetch()}
+            />
+          ) : (
+            <CommandHistory commands={commands.data} />
+          )}
+        </section>
         <section aria-label="Eventos recentes">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="section-title">Eventos recentes</h2>

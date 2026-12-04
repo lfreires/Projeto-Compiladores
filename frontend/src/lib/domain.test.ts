@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { centralPresentation, eventPresentation, originLabel, zonePresentation } from './domain'
 import { zoneInfo } from './zones'
+import { commandPresentation, commandReason } from './domain'
 
 describe('apresentação de todos os estados do contrato MQTT e tipos de evento da API', () => {
   it.each([
@@ -56,5 +57,38 @@ describe('apresentação de todos os estados do contrato MQTT e tipos de evento 
       'Servidor',
       'Não informada',
     ])
+  })
+})
+
+describe('apresentação dos comandos', () => {
+  it.each([
+    ['PENDING', 'Enviando…', 'neutral'],
+    ['FORWARDED', 'Aguardando a central…', 'warning'],
+    ['CONFIRMED', 'Confirmado', 'ok'],
+    ['REFUSED', 'Recusado', 'warning'],
+    ['EXPIRED', 'Expirado antes de chegar', 'warning'],
+    ['INVALID', 'Recusado pelo gateway', 'warning'],
+    ['NO_RESPONSE', 'Sem confirmação', 'warning'],
+  ])('%s tem rótulo, tom e ícone', (status, label, tone) => {
+    expect(commandPresentation(status)).toMatchObject({ label, tone })
+    expect(commandPresentation(status).icon).toBeDefined()
+  })
+  it.each([
+    'debug_refused',
+    'central_silent',
+    'gateway_silent',
+    'expired',
+    'clock_not_synced',
+    'bad_payload',
+    'duplicate',
+  ])('explica o motivo %s', (reason) => {
+    expect(commandReason(reason)).not.toBe(reason)
+    expect(commandReason(reason)).toBeTruthy()
+  })
+  it('preserva motivos e estados desconhecidos sem inventar sucesso', () => {
+    expect(commandReason('motivo_novo')).toBe('motivo_novo')
+    expect(commandReason(null)).toBeNull()
+    expect(commandReason('toString')).toBe('toString')
+    expect(commandPresentation('NOVO').label).toContain('Desconhecido')
   })
 })
