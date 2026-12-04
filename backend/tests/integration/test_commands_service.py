@@ -1,5 +1,7 @@
 """Serviço de comandos contra um PostgreSQL real (FT-002)."""
 
+import asyncio
+import json
 import uuid
 from datetime import timedelta
 
@@ -153,3 +155,48 @@ async def test_result_for_unknown_command_is_ignored(session_factory, device) ->
     assert await apply(session_factory, result(uuid.uuid4(), "RECEIVED", "FORWARDED")) is None
     async with session_factory() as session:
         assert (await session.scalars(select(Command))).all() == []
+
+
+async def test_immediate_response_is_not_lost(session_factory, device) -> None:
+    """A resposta do gateway pode chegar antes de a API responder (revisão: item 1)."""
+
+    class InstantGateway(FakeBroker):
+        async def publish(self, topic: str, payload: str) -> None:
+            await super().publish(topic, payload)
+            cmd_id = json.loads(payload)["cmd_id"]
+            assert await apply(session_factory, result(cmd_id, "RECEIVED", "FORWARDED"))
+            assert await apply(session_factory, result(cmd_id, "COMPLETED", "CONFIRMED",
+                                                       central_state="ARMADA"))
+
+    command, created = await create(session_factory, InstantGateway())
+    assert created
+    assert (await load(session_factory, command.cmd_id)).status == "CONFIRMED"
+
+
+async def test_concurrent_requests_with_same_cmd_id(session_factory, device,
+                                                    monkeypatch) -> None:  # revisão: item 4
+    """Dois pedidos simultâneos e iguais: um cria, o outro recebe o mesmo comando (sem 409)."""
+    original = service._pending_for
+    both_checked = asyncio.Barrier(2)
+
+    async def slow_pending_for(session, device_id):
+        found = await original(session, device_id)
+        await both_checked.wait()  # os dois passam das verificações antes de qualquer gravação
+        return found
+
+    monkeypatch.setattr(service, "_pending_for", slow_pending_for)
+    broker, cmd_id = FakeBroker(), uuid.uuid4()
+    outcomes = await asyncio.gather(create(session_factory, broker, cmd_id),
+                                    create(session_factory, broker, cmd_id))
+    assert sorted(created for _, created in outcomes) == [False, True]
+    assert {command.cmd_id for command, _ in outcomes} == {cmd_id}
+    assert len(broker.published) == 1
+
+
+async def test_broker_failure_after_commit_removes_the_command(session_factory, device) -> None:
+    cmd_id = uuid.uuid4()
+    with pytest.raises(service.BrokerUnavailable):
+        await create(session_factory, FakeBroker(online=False), cmd_id)
+    assert await load(session_factory, cmd_id) is None
+    _, created = await create(session_factory, FakeBroker())  # a central não ficou bloqueada
+    assert created

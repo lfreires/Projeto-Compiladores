@@ -77,3 +77,6 @@ O `cmd_id` (UUID) é gerado pelo painel, o que torna o POST idempotente. `cmd` n
 | 2026-12-04 | WS-B | `tools/test_firmware_native.ps1` | 34 testes Unity: guarda de comandos (validade, repetido, sem relógio, histórico limitado), ISO-8601, decodificação do `cmd` do contrato, `cmd_result` |
 | 2026-12-04 | WS-B | `pio check -e debug` | Sem defeitos |
 | 2026-12-04 | WS-B | Gravação na ESP32 para ensaio de bancada | **Pendente:** placa fora do alcance; firmware com comandos ainda não gravado. Falta validar na placa CA-1, CA-3, CA-4, CA-7, CA-8 e CA-10 |
+| 2026-12-04 | WS-A | Revisão cruzada, item 1: resposta do gateway antes do `commit` | Reproduzido (teste de publicador que responde na hora: resposta descartada no código antigo). Correção: grava e confirma antes de publicar; falha do broker remove o registro (503) |
+| 2026-12-04 | WS-A | Revisão cruzada, item 4: dois pedidos simultâneos com o mesmo `cmd_id` | Teste com barreira (os dois passam das verificações antes de gravar): o código antigo caía no caminho de 409; o corrigido devolve o mesmo comando ao perdedor, publicação única |
+| 2026-12-04 | WS-A | `uv run pytest tests/integration/test_commands_service.py` (com `TEST_DATABASE_URL`) | 14 passando |
