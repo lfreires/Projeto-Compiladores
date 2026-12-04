@@ -17,6 +17,8 @@ Abra `http://localhost:5173/?fixture=alarm`. Cenários: `alarm`, `offline` e `em
 
 Para usar o backend, remova a variável da sessão com `Remove-Item Env:VITE_USE_FIXTURES -ErrorAction SilentlyContinue` e reinicie `pnpm dev`. Caso tenha criado um `.env` local, ajuste-o também. O proxy `/api` aponta para `http://localhost:8000`, incluindo `/api/stream`.
 
+Para abrir no celular conectado à mesma rede do computador, use `pnpm dev:lan` e acesse `http://<IP-local-do-computador>:5173`. O terminal mostra o endereço da rede; o proxy continua encaminhando `/api` para o backend do computador.
+
 ## Organização
 
 - `src/api/schema.d.ts`: tipos gerados do OpenAPI, sem edição manual.
@@ -26,10 +28,13 @@ Para usar o backend, remova a variável da sessão com `Remove-Item Env:VITE_USE
 - `src/lib/domain.ts`: rótulos, tons e ícones de todos os estados e eventos, com apresentação explícita para valores desconhecidos.
 - `src/lib/zones.ts`: nomes das zonas e dos sensores A/B.
 - `src/features/`: telas de acompanhamento e histórico; sem acesso direto a `fetch`.
+- `src/app/`: layout e navegação, com seleção da central compartilhada entre as telas. Cada tela fornece seu próprio título e descrição ao `PageHeading`.
 
 O tema escuro é o padrão. A preferência é salva neste navegador. A navegação lateral aparece a partir de 1024 px; em telas menores, o menu fica no cabeçalho. A grade de zonas usa uma, duas ou quatro colunas. No celular, eventos aparecem em cartões.
 
 Tailwind v4, TanStack Query, React Router, lucide e date-fns seguem a stack definida. Os componentes Button e Skeleton foram obtidos pela CLI do shadcn/ui. Base UI, `class-variance-authority`, `cn`, Geist e os estilos `shadcn`/`tw-animate-css` são dependências desses componentes e do tema gerado pela CLI.
+
+Prettier padroniza o código com largura de referência de 100 colunas, aspas simples e sem ponto e vírgula. Use `pnpm format` para aplicar e `pnpm format:check` para conferir; `pnpm lint` também verifica a formatação. O schema gerado e o lockfile são preservados pelas ferramentas que os geram. `shadcn`, `tailwindcss` e `@tailwindcss/vite` ficam em `devDependencies`, pois participam da geração e do build.
 
 ## Validação
 
