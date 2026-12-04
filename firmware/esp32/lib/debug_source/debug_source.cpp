@@ -1,0 +1,195 @@
+#ifdef DEBUG_SOURCE
+
+#include "debug_source.h"
+
+#include <Arduino.h>
+#include <esp_log.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "app_config.h"
+#include "domain.h"
+#include "event_source.h"
+#include "gateway.h"
+#include "watchdog.h"
+
+[[maybe_unused]] static const char* TAG = "debug_source";
+
+namespace {
+
+constexpr size_t CONSOLE_LINE_MAX = 64;
+constexpr TickType_t PUBLISH_WAIT = pdMS_TO_TICKS(100);
+
+struct Button {
+  uint8_t pin;
+  int stable_level;
+  int last_raw;
+  uint32_t last_change_ms;
+};
+
+CentralReport report{};  // retrato atualmente "reportado"; pertence a esta tarefa
+Button buttons[ZONE_COUNT];
+char line[CONSOLE_LINE_MAX];
+size_t line_length = 0;
+
+// Flags coerentes com o estado, só para o retrato ficar legível no painel. Não é regra de MEF:
+// a central real informará os próprios valores.
+ZoneReport fixture_zone(ZoneState state) {
+  const bool alarm =
+      state == ZoneState::Confirma || state == ZoneState::AlNormal || state == ZoneState::AlDeg;
+  const bool degraded = state == ZoneState::AlDeg || state == ZoneState::Isolada;
+  return {state, alarm, degraded, false, SensorReading::Unknown, SensorReading::Unknown};
+}
+
+void set_all_zones(ZoneState state) {
+  for (ZoneReport& zone : report.zones) zone = fixture_zone(state);
+}
+
+void publish(const char* reason) {
+  SourceReport source{report, Origin::Debug, true, {}};
+  strncpy(source.reason, reason, REASON_MAX_LEN - 1);
+  event_source_publish(source, PUBLISH_WAIT);
+}
+
+void print_status() {
+  Serial.printf("central=%s degraded=%d\n", central_state_name(report.central), report.degraded);
+  for (uint8_t i = 0; i < ZONE_COUNT; ++i) {
+    Serial.printf("  zona %u: %s\n", i + 1, zone_state_name(report.zones[i].state));
+  }
+  const GatewayStatus gw = gateway_status();
+  Serial.printf("mqtt=%s boot_id=%lu seq=%lu outbox=%u dropped=%lu reconnects=%lu\n",
+                gw.connected ? "conectado" : "desconectado",
+                static_cast<unsigned long>(gw.boot_id), static_cast<unsigned long>(gw.last_seq),
+                static_cast<unsigned>(gw.outbox_depth),
+                static_cast<unsigned long>(gw.outbox_dropped),
+                static_cast<unsigned long>(gw.mqtt_reconnects));
+}
+
+void print_help() {
+  Serial.println(
+      "Comandos (retratos prontos, origin=debug, test=true):\n"
+      "  press <1-4>            zona -> AL_NORMAL (igual ao botao)\n"
+      "  zone <1-4> <ESTADO>    ISOLADA|MONITORA|VIGIA|CONFIRMA|AL_NORMAL|AL_DEG\n"
+      "  central <ESTADO>       DESARMADA|ARMADA|ATRASO|DISPARO\n"
+      "  arm                    central ARMADA, zonas VIGIA\n"
+      "  disarm                 central DESARMADA, zonas MONITORA\n"
+      "  degraded on|off        sinal MODO_DEGRADADO\n"
+      "  hang                   trava a tarefa gateway (teste do watchdog)\n"
+      "  status | help");
+}
+
+bool parse_zone(const char* text, uint8_t* zone) {
+  const long value = text ? strtol(text, nullptr, 10) : 0;
+  if (value < 1 || value > ZONE_COUNT) return false;
+  *zone = static_cast<uint8_t>(value);
+  return true;
+}
+
+// Executa uma linha do console. Comandos mudam o retrato e o publicam inteiro.
+void execute(char* text) {
+  char* save = nullptr;
+  const char* cmd = strtok_r(text, " ", &save);
+  const char* arg1 = strtok_r(nullptr, " ", &save);
+  const char* arg2 = strtok_r(nullptr, " ", &save);
+  if (cmd == nullptr) return;
+
+  uint8_t zone = 0;
+  ZoneState zone_state;
+  CentralState central_state;
+
+  if (strcmp(cmd, "press") == 0 && parse_zone(arg1, &zone)) {
+    report.zones[zone - 1] = fixture_zone(ZoneState::AlNormal);
+    publish("debug_console");
+  } else if (strcmp(cmd, "zone") == 0 && parse_zone(arg1, &zone) && arg2 &&
+             zone_state_parse(arg2, &zone_state)) {
+    report.zones[zone - 1] = fixture_zone(zone_state);
+    publish("debug_console");
+  } else if (strcmp(cmd, "central") == 0 && arg1 && central_state_parse(arg1, &central_state)) {
+    report.central = central_state;
+    publish("debug_console");
+  } else if (strcmp(cmd, "arm") == 0) {
+    report.central = CentralState::Armada;
+    set_all_zones(ZoneState::Vigia);
+    publish("debug_console");
+  } else if (strcmp(cmd, "disarm") == 0) {
+    report.central = CentralState::Desarmada;
+    set_all_zones(ZoneState::Monitora);
+    publish("debug_console");
+  } else if (strcmp(cmd, "degraded") == 0 && arg1 &&
+             (strcmp(arg1, "on") == 0 || strcmp(arg1, "off") == 0)) {
+    report.degraded = strcmp(arg1, "on") == 0;
+    publish("debug_console");
+  } else if (strcmp(cmd, "hang") == 0) {
+    gateway_request_hang();
+  } else if (strcmp(cmd, "status") == 0) {
+    print_status();
+  } else if (strcmp(cmd, "help") == 0) {
+    print_help();
+  } else {
+    Serial.println("comando invalido (digite help)");
+  }
+}
+
+void poll_console() {
+  while (Serial.available() > 0) {
+    const char c = static_cast<char>(Serial.read());
+    if (c == '\r') continue;
+    if (c == '\n') {
+      line[line_length] = '\0';
+      execute(line);
+      line_length = 0;
+    } else if (line_length < CONSOLE_LINE_MAX - 1) {
+      line[line_length++] = c;
+    }
+  }
+}
+
+// Debounce: o nível precisa ficar estável por BUTTON_DEBOUNCE_MS para valer.
+void poll_buttons(uint32_t now) {
+  for (uint8_t i = 0; i < ZONE_COUNT; ++i) {
+    Button& button = buttons[i];
+    const int raw = digitalRead(button.pin);
+    if (raw != button.last_raw) {
+      button.last_raw = raw;
+      button.last_change_ms = now;
+    }
+    if (raw != button.stable_level && now - button.last_change_ms >= BUTTON_DEBOUNCE_MS) {
+      button.stable_level = raw;
+      if (raw == LOW) {  // pressionado (pull-up: botão leva o pino ao GND)
+        ESP_LOGI(TAG, "button zone=%u", i + 1);
+        report.zones[i] = fixture_zone(ZoneState::AlNormal);
+        publish("debug_button");
+      }
+    }
+  }
+}
+
+void debug_task(void*) {
+  watchdog_subscribe_current_task();
+  for (;;) {
+    poll_buttons(millis());
+    poll_console();
+    watchdog_feed();
+    vTaskDelay(pdMS_TO_TICKS(BUTTON_SCAN_PERIOD_MS));
+  }
+}
+
+}  // namespace
+
+void debug_source_start() {
+  for (uint8_t i = 0; i < ZONE_COUNT; ++i) {
+    pinMode(PIN_BUTTONS[i], INPUT_PULLUP);
+    buttons[i] = {PIN_BUTTONS[i], HIGH, HIGH, 0};
+  }
+  // Retrato inicial: central armada vigiando as quatro zonas.
+  report.central = CentralState::Armada;
+  report.degraded = false;
+  set_all_zones(ZoneState::Vigia);
+  publish("debug_boot");
+
+  xTaskCreatePinnedToCore(debug_task, "debug_source", DEBUG_TASK_STACK_BYTES, nullptr,
+                          DEBUG_TASK_PRIORITY, nullptr, ARDUINO_RUNNING_CORE);
+  ESP_LOGI(TAG, "started (digite help no monitor serial)");
+}
+
+#endif  // DEBUG_SOURCE
