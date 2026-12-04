@@ -1,0 +1,140 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  backend:
+    name: backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      UV_LOCKED: "true"
+      TEST_DATABASE_URL: postgresql+asyncpg://postgres:ci-only@127.0.0.1:5432/perimeter_test
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.11.8"
+          python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Instalar dependências do backend
+        run: uv sync --locked
+      - name: Verificar backend e ferramentas
+        run: uv run ruff check . ../tools
+      - name: Testar backend, contratos e integração
+        run: uv run pytest
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Instalar dependências do painel
+        run: pnpm install --frozen-lockfile
+      - name: Conferir tipos gerados do contrato
+        run: |
+          pnpm gen:api
+          git diff --exit-code -- src/api/schema.d.ts
+      - name: Verificar formatação e código
+        run: pnpm lint
+      - name: Testar painel
+        run: pnpm test
+      - name: Compilar painel
+        run: pnpm build
+
+  firmware:
+    name: firmware
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: firmware/esp32
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: ${{ runner.os }}-pio-6.1.18-${{ hashFiles('firmware/esp32/platformio.ini') }}
+          restore-keys: ${{ runner.os }}-pio-6.1.18-
+      - name: Instalar PlatformIO
+        run: python -m pip install platformio==6.1.18
+      - name: Preparar configuração fictícia
+        run: cp include/secrets.example.h include/secrets.h
+      - name: Compilar debug e release
+        run: pio run -e debug -e release
+      - name: Testar módulos nativos
+        run: pio test -e native
+      - name: Analisar firmware
+        run: pio check -e debug --fail-on-defect high --fail-on-defect medium --fail-on-defect low
+
+  secrets:
+    name: secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Examinar histórico completo
+        run: |
+          docker run --rm \
+            -e GIT_CONFIG_COUNT=1 \
+            -e GIT_CONFIG_KEY_0=safe.directory \
+            -e GIT_CONFIG_VALUE_0=/repo \
+            -v "$PWD:/repo:ro" \
+            ghcr.io/gitleaks/gitleaks:v8.24.2 \
+            git --redact --no-banner --log-opts="--all" /repo
