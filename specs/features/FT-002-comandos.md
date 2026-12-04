@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Status | READY |
+| Status | IN_PROGRESS — backend e firmware no `main`; painel (WS-C) e ensaio na ESP32 pendentes |
 | Requisitos | RF-13 (nenhum comando antigo após reboot), RF-18, RF-19, RF-20 (confirmação no painel; autenticação na FT-003) |
 | Contratos | [MQTT v1](../../contracts/mqtt/README.md) `cmd` e `cmd_result` (motivos padronizados na seção 5.6) · [API v0.2 — Comandos](../../contracts/api/README.md#comandos-ft-002) e fixtures em `contracts/api/examples/commands/` |
 | Depende de | FT-001 |
@@ -36,8 +36,8 @@ O `cmd_id` (UUID) é gerado pelo painel, o que torna o POST idempotente. `cmd` n
 
 | Frente | Branch | Arquivos/módulos (exclusivos) | Status |
 |---|---|---|---|
-| WS-A Backend + simulador | `ft-002/ws-a-backend` | `backend/**` (módulo `commands`), `tools/simulate_device.py`, `contracts/api/**` | IN_REVIEW |
-| WS-B Firmware | `ft-002/ws-b-firmware` | `firmware/esp32/**` | IN_PROGRESS |
+| WS-A Backend + simulador | `ft-002/ws-a-backend` | `backend/**` (módulo `commands`), `tools/simulate_device.py`, `contracts/api/**` | DONE |
+| WS-B Firmware | `ft-002/ws-b-firmware` | `firmware/esp32/**` | DONE (bancada pendente) |
 | WS-C Painel | `ft-002/ws-c-frontend` | `frontend/**` | READY |
 
 - **WS-A:** tabela `commands`; `POST /api/devices/{id}/commands`, `GET /api/devices/{id}/commands`,
@@ -85,3 +85,4 @@ O `cmd_id` (UUID) é gerado pelo painel, o que torna o POST idempotente. `cmd` n
 | 2026-12-04 | WS-B | Revisão cruzada, item 5: UUID em maiúsculas | `cmd_id` normalizado na decodificação e comparado em minúsculas no guarda: o mesmo UUID em caixa alta é `DUPLICATE` |
 | 2026-12-04 | WS-B | `tools/test_firmware_native.ps1` antes e depois | Com o `codec`/`command_guard` antigos a suíte falha (saída 1); com as correções, 45 testes passando |
 | 2026-12-04 | WS-B | `pio run -e debug -e release`; `pio check -e debug` | Builds ok sem avisos do projeto; cppcheck sem defeitos |
+| 2026-12-04 | Integração | Merge no `main`; `pnpm gen:api` regenerando `frontend/src/api/schema.d.ts` com a API v0.2 | Tipos dos comandos incluídos; `pnpm lint`, 60 testes e build do painel passando |
