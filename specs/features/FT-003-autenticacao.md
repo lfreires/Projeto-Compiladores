@@ -2,18 +2,68 @@
 
 | Campo | Valor |
 |---|---|
-| Status | DRAFT |
-| Requisitos | RF-16 (usuário), RF-20, RF-34 |
-| Depende de | FT-001; decisão **P-04** |
+| Status | IN_PROGRESS |
+| Requisitos | RF-16 (credenciais de usuário separadas das de dispositivo), RF-20 (desarme com confirmação autenticada), RF-34 (mesmas regras para texto, voz e IA) |
+| Contratos | [API v0.3 — Autenticação](../../contracts/api/README.md#autenticação-ft-003) e fixtures em `contracts/api/examples/auth/` |
+| Depende de | FT-001, FT-002 |
+| Decisões | D-019 (login próprio), D-020 (cookie de sessão, 12 h), D-021 (contas por script, senha no desarme), D-022 (papéis) |
 
 ## Objetivo
-Somente usuários autenticados acessam o painel e a API; ações sensíveis (desarme) exigem confirmação.
+Só pessoas cadastradas usam o painel e a API. Cada comando registra quem pediu, e o desarme exige
+a senha de novo. Para a central nada muda: ela continua decidindo sozinha (RNF-01).
 
-## Escopo preliminar
-- Login no painel; sessão/token na API; papéis mínimos (`admin`, `morador`).
-- Auditoria de quem pediu cada comando (`audit_log`).
-- Mesmas regras para texto, voz e agente de IA.
+## Regras
 
-## Decisão pendente (P-04)
-Firebase Authentication / Identity Platform (gerenciado, integra com GCP) x autenticação própria
-(JWT + senha com hash). Critérios: custo, segurança, esforço, explicabilidade na arguição.
+| Situação | Resultado |
+|---|---|
+| Qualquer rota `/api/**` sem sessão válida (exceto `health`, `auth/login` e `auth/logout`) | HTTP 401 |
+| Usuário ou senha errados | HTTP 401 com a mesma mensagem nos dois casos (não revela se o usuário existe) |
+| 5 falhas em 15 min para o mesmo usuário ou o mesmo IP (login ou senha do desarme) | HTTP 429 com `retry_after_s` até a janela esvaziar |
+| Login certo | Cookie `perimeter_session` (`HttpOnly`, `SameSite=Strict`, `Path=/api`; `Secure` fora do local) |
+| Sessão sem uso por 12 h | Expira; próxima chamada → 401 |
+| Sair | Sessão apagada no servidor e cookie removido |
+| Senha trocada ou conta desativada pelo script | Todas as sessões daquele usuário encerradas |
+| `DISARM` sem `password` | HTTP 422 (junto com a regra do `confirm` da FT-002) |
+| `DISARM` com senha errada | HTTP 403, nada criado nem publicado, tentativa na auditoria |
+| `requested_by` do comando | Nome do usuário autenticado (substitui `painel`) |
+| `morador` | Vê tudo e arma/desarma; `diag` do overview vem `null`; `GET /api/audit` → 403 |
+| `admin` | Tudo, inclusive `diag` e auditoria |
+
+Contas: criadas e mantidas só pelo script `python -m app.cli` (D-021). Senha com no mínimo
+8 caracteres; nome de usuário `[a-z0-9._-]`, de 3 a 32 caracteres, guardado em minúsculas.
+
+Auditoria (`audit_log`): login certo e errado, bloqueio por excesso de tentativas, saída, comando
+pedido (com tipo e `cmd_id`) e senha errada no desarme. Nunca guarda senha.
+
+Proteção contra CSRF: o cookie é `SameSite=Strict` e as rotas que alteram algo só aceitam JSON;
+não há CORS liberado.
+
+## Frentes de trabalho
+
+| Frente | Branch | Arquivos/módulos (exclusivos) | Status |
+|---|---|---|---|
+| WS-A Backend | `ft-003/ws-a-backend` | `backend/**` (módulo `auth`, guarda nas rotas, `commands`), `contracts/api/**`, `infra/local/**`, `docs/architecture/{BACKEND,DATA_MODEL,SECURITY}.md`, `docs/operations/LOCAL_ENVIRONMENT.md` | IN_PROGRESS |
+| WS-C Painel | `ft-003/ws-c-frontend` | `frontend/**` | TODO |
+
+- **WS-A:** tabelas `users`, `user_sessions`, `audit_log` (migração `0003`); hash Argon2id; limite de
+  tentativas; rotas `auth/login`, `auth/logout`, `auth/me` e `audit`; guarda em todas as rotas
+  existentes e no SSE; `password` no desarme; `requested_by` = usuário; `diag` por papel; script de contas.
+- **WS-C:** tela `/login`; rotas protegidas e volta para a página pedida após o login; 401 em qualquer
+  chamada leva ao login; nome, papel e botão Sair no cabeçalho; campo de senha no diálogo de desarme
+  (403 e 429 tratados); modo fixtures com login simulado.
+
+## Critérios de aceitação
+- [ ] CA-1 Sem login, o painel mostra a tela de login e a API responde 401 (inclusive `/api/stream`).
+- [ ] CA-2 Login certo abre o painel; errado mostra uma única mensagem genérica.
+- [ ] CA-3 Na 6ª tentativa errada em 15 min: 429 e aviso de espera no painel.
+- [ ] CA-4 Sair encerra a sessão: voltar com o navegador não mostra dados e a API responde 401.
+- [ ] CA-5 Sessão ociosa além de 12 h expira (teste com o relógio controlado).
+- [ ] CA-6 Desarme pede a senha: senha errada → 403 sem comando criado; certa → comando com `requested_by` = usuário.
+- [ ] CA-7 Morador arma e desarma, não vê diagnóstico e recebe 403 em `/api/audit`; admin vê os dois.
+- [ ] CA-8 Senha guardada só como hash Argon2id; nenhuma senha em log, auditoria ou resposta.
+- [ ] CA-9 Trocar a senha ou desativar a conta pelo script derruba as sessões abertas.
+- [ ] CA-10 Cookie com `HttpOnly` e `SameSite=Strict`; `Secure` quando `SESSION_COOKIE_SECURE=true`.
+
+## Evidências
+| Data | Frente | Comando / procedimento | Resultado |
+|---|---|---|---|

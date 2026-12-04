@@ -55,6 +55,7 @@ services:
       SMTP_PORT: "1025"
       ALERT_EMAIL_TO: ${ALERT_EMAIL_TO}
       WATCHFILES_FORCE_POLLING: "true"
+      SESSION_COOKIE_SECURE: "false"   # local em HTTP; na nuvem o cookie exige HTTPS
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     ports:
       - "127.0.0.1:8000:8000"

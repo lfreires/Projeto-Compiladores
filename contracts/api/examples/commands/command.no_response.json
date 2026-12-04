@@ -5,7 +5,7 @@
   "status": "NO_RESPONSE",
   "terminal": true,
   "reason": "gateway_silent",
-  "requested_by": "painel",
+  "requested_by": "ana",
   "issued_at": "2026-12-04T14:30:00.000Z",
   "expires_at": "2026-12-04T14:30:15.000Z",
   "forwarded_at": null,

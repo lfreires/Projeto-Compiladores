@@ -5,7 +5,7 @@
   "status": "REFUSED",
   "terminal": true,
   "reason": "debug_refused",
-  "requested_by": "painel",
+  "requested_by": "ana",
   "issued_at": "2026-12-04T14:25:00.000Z",
   "expires_at": "2026-12-04T14:25:15.000Z",
   "forwarded_at": "2026-12-04T14:25:00.190Z",

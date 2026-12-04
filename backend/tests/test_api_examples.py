@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from pydantic import TypeAdapter
 
+from app.modules.auth.router import AuditOut, LoginIn, TooManyAttempts, UserOut
 from app.modules.commands.router import CommandConflict, CommandCreate, CommandOut
 from app.modules.devices.router import DeviceOverview
 from app.modules.events.router import EventOut
@@ -27,6 +28,14 @@ MODELS = {
     "commands/command.no_response.json": TypeAdapter(CommandOut),
     "commands/commands.list.json": TypeAdapter(list[CommandOut]),
     "commands/error.conflict_pending.json": TypeAdapter(CommandConflict),
+    "commands/error.wrong_password.json": TypeAdapter(dict[str, str]),
+    "auth/login.request.json": TypeAdapter(LoginIn),
+    "auth/me.admin.json": TypeAdapter(UserOut),
+    "auth/me.morador.json": TypeAdapter(UserOut),
+    "auth/audit.list.json": TypeAdapter(list[AuditOut]),
+    "auth/error.unauthenticated.json": TypeAdapter(dict[str, str]),
+    "auth/error.invalid_credentials.json": TypeAdapter(dict[str, str]),
+    "auth/error.too_many_attempts.json": TypeAdapter(TooManyAttempts),
 }
 
 
@@ -54,3 +63,15 @@ def test_command_fixtures_report_terminal_consistently() -> None:
                  "command.no_response.json"):
         raw = json.loads((EXAMPLES / "commands" / name).read_text(encoding="utf-8"))
         assert CommandOut.model_validate(raw).terminal is raw["terminal"], name
+
+
+def test_error_fixtures_match_backend_messages() -> None:
+    """As mensagens das fixtures são as mesmas que o backend devolve."""
+    from app.modules.auth.router import INVALID_CREDENTIALS
+
+    def load(name: str) -> dict:
+        return json.loads((EXAMPLES / name).read_text(encoding="utf-8"))
+
+    assert load("auth/error.invalid_credentials.json")["detail"] == INVALID_CREDENTIALS
+    assert load("auth/error.unauthenticated.json")["detail"] == "não autenticado"
+    assert load("commands/error.wrong_password.json")["detail"] == "Senha incorreta."
