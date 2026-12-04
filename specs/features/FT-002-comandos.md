@@ -36,8 +36,8 @@ O `cmd_id` (UUID) é gerado pelo painel, o que torna o POST idempotente. `cmd` n
 
 | Frente | Branch | Arquivos/módulos (exclusivos) | Status |
 |---|---|---|---|
-| WS-A Backend + simulador | `ft-002/ws-a-backend` | `backend/**` (módulo `commands`), `tools/simulate_device.py`, `contracts/api/**` | READY |
-| WS-B Firmware | `ft-002/ws-b-firmware` | `firmware/esp32/**` | READY |
+| WS-A Backend + simulador | `ft-002/ws-a-backend` | `backend/**` (módulo `commands`), `tools/simulate_device.py`, `contracts/api/**` | IN_REVIEW |
+| WS-B Firmware | `ft-002/ws-b-firmware` | `firmware/esp32/**` | IN_PROGRESS |
 | WS-C Painel | `ft-002/ws-c-frontend` | `frontend/**` | READY |
 
 - **WS-A:** tabela `commands`; `POST /api/devices/{id}/commands`, `GET /api/devices/{id}/commands`,
@@ -65,3 +65,23 @@ O `cmd_id` (UUID) é gerado pelo painel, o que torna o POST idempotente. `cmd` n
 ## Evidências
 | Data | Frente | Comando / procedimento | Resultado |
 |---|---|---|---|
+| 2026-12-04 | WS-A | `uv run ruff check . ../tools`; `uv run pytest` com `TEST_DATABASE_URL` | ruff limpo; 83 testes (ciclo de vida, contrato `cmd`/`cmd_result`, fixtures v0.2, validação do POST, 11 de integração do serviço) |
+| 2026-12-04 | WS-A | Migração `0002` aplicada no backend do Docker | Tabela `commands` com índice único parcial de pendência |
+| 2026-12-04 | WS-A | API + simulador `reply accept` | CA-1: `CONFIRMED`, central `ARMADA` em < 1 s · CA-6: mesmo `cmd_id` → 200 com o mesmo comando · CA-2: `DISARM` sem `confirm` → 422 |
+| 2026-12-04 | WS-A | Simulador `reply refuse` | CA-3: `REFUSED` (`debug_refused`), central inalterada (`ARMADA`) |
+| 2026-12-04 | WS-A | Simulador `reply silent` | `FORWARDED` → CA-4: `NO_RESPONSE` (`central_silent`) ~3 s depois · CA-9: segundo pedido → 409 com o `pending_cmd_id` certo |
+| 2026-12-04 | WS-A | Sem gateway conectado | CA-5: `PENDING` → `NO_RESPONSE` (`gateway_silent`) após 15 s |
+| 2026-12-04 | WS-A | Assinante novo no tópico `cmd` após vários comandos | CA-11: nenhuma mensagem retida |
+| 2026-12-04 | WS-A | `openapi.json` regenerado (v0.2.0) | Endpoints, respostas 200/201/404/409/422/503 e campos de `CommandOut` iguais ao README do contrato; **o painel precisa rodar `pnpm gen:api` na WS-C** |
+| 2026-12-04 | WS-B | `pio run -e debug -e release` | Compilam sem avisos do projeto; debug RAM 20,1% / flash 77,1% |
+| 2026-12-04 | WS-B | `tools/test_firmware_native.ps1` | 34 testes Unity: guarda de comandos (validade, repetido, sem relógio, histórico limitado), ISO-8601, decodificação do `cmd` do contrato, `cmd_result` |
+| 2026-12-04 | WS-B | `pio check -e debug` | Sem defeitos |
+| 2026-12-04 | WS-B | Gravação na ESP32 para ensaio de bancada | **Pendente:** placa fora do alcance; firmware com comandos ainda não gravado. Falta validar na placa CA-1, CA-3, CA-4, CA-7, CA-8 e CA-10 |
+| 2026-12-04 | WS-A | Revisão cruzada, item 1: resposta do gateway antes do `commit` | Reproduzido (teste de publicador que responde na hora: resposta descartada no código antigo). Correção: grava e confirma antes de publicar; falha do broker remove o registro (503) |
+| 2026-12-04 | WS-A | Revisão cruzada, item 4: dois pedidos simultâneos com o mesmo `cmd_id` | Teste com barreira (os dois passam das verificações antes de gravar): o código antigo caía no caminho de 409; o corrigido devolve o mesmo comando ao perdedor, publicação única |
+| 2026-12-04 | WS-A | `uv run pytest tests/integration/test_commands_service.py` (com `TEST_DATABASE_URL`) | 14 passando |
+| 2026-12-04 | WS-B | Revisão cruzada, item 2: `cmd` entregue em fragmentos | Novo módulo puro `message_assembler` (buffer fixo de 512 bytes); 7 testes: inteiro, dois fragmentos, fora de ordem, sem início, grande demais, reinício, além do total |
+| 2026-12-04 | WS-B | Revisão cruzada, item 3: campos obrigatórios e datas | `issued_at` e `requested_by` exigidos; 31/02, 29/02 em ano comum e 29/02/2100 recusados; 29/02/2000 e 2028 aceitos |
+| 2026-12-04 | WS-B | Revisão cruzada, item 5: UUID em maiúsculas | `cmd_id` normalizado na decodificação e comparado em minúsculas no guarda: o mesmo UUID em caixa alta é `DUPLICATE` |
+| 2026-12-04 | WS-B | `tools/test_firmware_native.ps1` antes e depois | Com o `codec`/`command_guard` antigos a suíte falha (saída 1); com as correções, 45 testes passando |
+| 2026-12-04 | WS-B | `pio run -e debug -e release`; `pio check -e debug` | Builds ok sem avisos do projeto; cppcheck sem defeitos |

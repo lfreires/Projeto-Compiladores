@@ -6,6 +6,7 @@
 
 #include "app_config.h"
 #include "device_info.h"
+#include "message_assembler.h"
 
 [[maybe_unused]] static const char* TAG = "net";
 
@@ -43,12 +44,14 @@ Backoff mqtt_backoff;
 bool wifi_was_connected = false;
 bool mqtt_connecting = false;
 bool purge_client_queue = false;
+bool subscribe_pending = false;  // assinar `cmd` fora do callback, após a conexão
 uint32_t sessions = 0;
 
 void on_mqtt_connected(bool /*session_present*/) {
   mqtt_connecting = false;
   mqtt_backoff.reset();
   ++sessions;
+  subscribe_pending = true;
   ESP_LOGI(TAG, "mqtt connected sessions=%lu", static_cast<unsigned long>(sessions));
   if (callbacks.on_connected) callbacks.on_connected();
 }
@@ -62,6 +65,25 @@ void on_mqtt_disconnected(espMqttClientTypes::DisconnectReason reason) {
   ESP_LOGW(TAG, "mqtt disconnected reason=%u retry_in_ms=%lu", static_cast<unsigned>(reason),
            static_cast<unsigned long>(mqtt_backoff.delay_ms));
   if (callbacks.on_disconnected) callbacks.on_disconnected();
+}
+
+void on_mqtt_message(const espMqttClientTypes::MessageProperties& /*properties*/,
+                     const char* topic, const uint8_t* payload, size_t length, size_t index,
+                     size_t total) {
+  // A biblioteca pode entregar o payload em fragmentos: só repassa a mensagem completa.
+  switch (message_assembler_feed(payload, length, index, total)) {
+    case AssembleResult::Incomplete:
+      return;
+    case AssembleResult::Rejected:
+      ESP_LOGW(TAG, "message discarded topic=%s total=%u (too big or out of order)", topic,
+               static_cast<unsigned>(total));
+      return;
+    case AssembleResult::Complete:
+      if (callbacks.on_command) {
+        callbacks.on_command(message_assembler_data(), message_assembler_length());
+      }
+      return;
+  }
 }
 
 void on_mqtt_published(uint16_t packet_id) {
@@ -100,6 +122,10 @@ void service_mqtt(uint32_t now) {
     if (!mqtt_connecting) mqtt_backoff.failed(now);
   }
   mqtt.loop();
+  if (subscribe_pending && mqtt.connected() && mqtt.subscribe(TOPIC_CMD, 1) != 0) {
+    subscribe_pending = false;
+    ESP_LOGI(TAG, "subscribed topic=%s", TOPIC_CMD);
+  }
 }
 
 }  // namespace
@@ -119,7 +145,8 @@ void net_init(const NetCallbacks& cb, const char* will_payload) {
       .setWill(TOPIC_STATUS, 1, true, will_payload)
       .onConnect(on_mqtt_connected)
       .onDisconnect(on_mqtt_disconnected)
-      .onPublish(on_mqtt_published);
+      .onPublish(on_mqtt_published)
+      .onMessage(on_mqtt_message);
 }
 
 void net_service() {

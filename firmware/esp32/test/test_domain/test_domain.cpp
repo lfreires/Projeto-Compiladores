@@ -45,8 +45,28 @@ static void test_report_equality_considers_every_field() {
   TEST_ASSERT_FALSE(central_report_equal(a, b));
 }
 
+static void test_command_names_match_contract() {
+  CommandType type;
+  TEST_ASSERT_TRUE(command_type_parse("DISARM", &type));
+  TEST_ASSERT_EQUAL_STRING("DISARM", command_type_name(type));
+  TEST_ASSERT_FALSE(command_type_parse("arm", &type));
+  TEST_ASSERT_EQUAL_STRING("NO_RESPONSE", command_outcome_name(CommandOutcome::NoResponse));
+  // Recebimento (gateway) e execução (central) são estágios distintos do contrato.
+  const CommandOutcome received[] = {CommandOutcome::Forwarded, CommandOutcome::Expired,
+                                     CommandOutcome::Duplicate, CommandOutcome::Invalid};
+  for (CommandOutcome o : received) {
+    TEST_ASSERT_EQUAL_STRING("RECEIVED", command_stage_name(command_outcome_stage(o)));
+  }
+  const CommandOutcome completed[] = {CommandOutcome::Confirmed, CommandOutcome::Refused,
+                                      CommandOutcome::NoResponse};
+  for (CommandOutcome o : completed) {
+    TEST_ASSERT_EQUAL_STRING("COMPLETED", command_stage_name(command_outcome_stage(o)));
+  }
+}
+
 int main() {
   UNITY_BEGIN();
+  RUN_TEST(test_command_names_match_contract);
   RUN_TEST(test_zone_state_names_round_trip);
   RUN_TEST(test_central_state_names_round_trip);
   RUN_TEST(test_unknown_names_are_rejected);

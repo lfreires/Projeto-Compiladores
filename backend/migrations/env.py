@@ -6,7 +6,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.config import get_settings
 from app.core.db import Base
-from app.modules.devices import models as _devices  # noqa: F401  (registra tabelas)
+from app.modules.commands import models as _commands  # noqa: F401  (registra tabelas)
+from app.modules.devices import models as _devices  # noqa: F401
 from app.modules.events import models as _events  # noqa: F401
 from app.modules.incidents import models as _incidents  # noqa: F401
 from app.modules.notifications import models as _notifications  # noqa: F401

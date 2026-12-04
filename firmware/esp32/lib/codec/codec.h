@@ -43,5 +43,21 @@ size_t codec_encode_status(const char* device_id, bool online, uint32_t boot_id,
                            const char* fw_version, const char* reset_reason, const char* ts,
                            char* out, size_t capacity);
 
+// --- Comandos (FT-002) ------------------------------------------------------------------------
+
+// Horário ISO-8601 UTC do contrato ("2026-12-03T14:20:15.000Z", milissegundos opcionais)
+// para epoch em ms. Devolve false se o texto não estiver nesse formato.
+bool codec_parse_iso8601_ms(const char* text, int64_t* out_ms);
+
+enum class DecodeStatus : uint8_t { Ok, BadPayload };
+
+// Lê um `perimeter.cmd/1`. Em BadPayload, `out->cmd_id` ainda vem preenchido se o campo existir
+// (para responder INVALID ao comando certo); vazio caso contrário.
+DecodeStatus codec_decode_command(const char* json, size_t length, DecodedCommand* out);
+
+// `cmd_result` com o estágio derivado do resultado.
+size_t codec_encode_cmd_result(const MessageMeta& meta, const CommandResult& result, char* out,
+                               size_t capacity);
+
 size_t codec_encode_diag(const char* device_id, uint32_t boot_id, uint64_t uptime_ms,
                          const char* ts, const DiagInfo& diag, char* out, size_t capacity);

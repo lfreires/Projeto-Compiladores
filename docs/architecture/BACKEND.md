@@ -20,7 +20,7 @@ backend/app/
 
 Regra de dependência: `ingest` orquestra os demais; `devices`, `events`, `incidents` e
 `notifications` não se importam entre si, exceto modelos de leitura para a API.
-Módulos futuros: `commands` (FT-002), `auth` (FT-003), `stats` (FT-005), `assistant` (FT-007).
+Módulos futuros: `auth` (FT-003), `stats` (FT-005), `assistant` (FT-007).
 
 ## 2. Ingestão
 
@@ -38,6 +38,22 @@ Módulos futuros: `commands` (FT-002), `auth` (FT-003), `stats` (FT-005), `assis
 | `diag` | Guarda o último diagnóstico |
 
 Todas atualizam `last_seen_at`.
+
+## 2.1 Comandos (FT-002)
+
+Módulo `commands`: `rules.py` (ciclo de vida puro), `service.py` (criar/publicar, aplicar respostas,
+vencer), `router.py` (API v0.2).
+
+- **Criação:** valida o pedido, grava o comando e só confirma a transação depois que o broker
+  aceitou a publicação (QoS 1, sem retenção). Broker fora → 503 e nada gravado.
+- **Idempotência:** o `cmd_id` vem do painel; o mesmo pedido devolve o comando existente sem
+  republicar (RF-19).
+- **Um pendente por central:** garantido por índice único parcial no banco
+  (`status IN ('PENDING','FORWARDED')`), não só por código — duas requisições simultâneas não passam.
+- **Respostas (`cmd_result`):** aplicadas por `rules.apply_result`; a primeira resposta terminal
+  vale, respostas atrasadas são ignoradas.
+- **Vencimento:** tarefa em segundo plano, a cada 1 s, marca `NO_RESPONSE` (`gateway_silent`) nos
+  comandos sem resultado após `expires_at` (15 s, D-015) e avisa o painel pelo SSE `command`.
 
 ## 3. Incidentes
 

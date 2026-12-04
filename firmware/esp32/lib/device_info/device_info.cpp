@@ -58,6 +58,14 @@ void clock_start() {
   ESP_LOGI(TAG, "sntp started");
 }
 
+bool clock_now_epoch_ms(int64_t* out_ms) {
+  struct timeval now;
+  gettimeofday(&now, nullptr);
+  if (now.tv_sec < CLOCK_VALID_AFTER_EPOCH_S) return false;
+  *out_ms = static_cast<int64_t>(now.tv_sec) * 1000 + now.tv_usec / 1000;
+  return true;
+}
+
 bool clock_now_iso(char out[ISO_TIMESTAMP_BYTES]) {
   struct timeval now;
   gettimeofday(&now, nullptr);

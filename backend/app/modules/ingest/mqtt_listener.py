@@ -20,6 +20,7 @@ _HANDLERS = {
     "state": handlers.handle_state,
     "status": handlers.handle_status,
     "diag": handlers.handle_diag,
+    "cmd_result": handlers.handle_cmd_result,
 }
 _MAX_BACKOFF_S = 30
 
@@ -29,6 +30,7 @@ class MqttListener:
         self._settings = settings
         self.connected = False
         self.rejected_messages = 0
+        self._client: aiomqtt.Client | None = None
 
     def _tls_context(self) -> ssl.SSLContext:
         context = ssl.create_default_context(cafile=self._settings.mqtt_ca_file or None)
@@ -51,15 +53,23 @@ class MqttListener:
                     for suffix in _HANDLERS:
                         qos = 0 if suffix == "diag" else 1
                         await client.subscribe(f"{s.mqtt_topic_root}/+/{suffix}", qos=qos)
+                    self._client = client
                     self.connected, backoff = True, 1
                     log.info("MQTT conectado em %s:%s", s.mqtt_host, s.mqtt_port)
                     async for message in client.messages:
                         await self._dispatch(str(message.topic), message.payload)
             except aiomqtt.MqttError as exc:
-                self.connected = False
+                self.connected, self._client = False, None
                 log.warning("MQTT indisponível (%s); nova tentativa em %ss", exc, backoff)
                 await asyncio.sleep(backoff)
                 backoff = min(backoff * 2, _MAX_BACKOFF_S)
+
+    async def publish(self, topic: str, payload: str) -> None:
+        """Publica um comando com QoS 1 e sem retenção (contrato, seção 2: cmd nunca é retido)."""
+        client = self._client
+        if client is None or not self.connected:
+            raise aiomqtt.MqttError("broker indisponível")
+        await client.publish(topic, payload, qos=1, retain=False)
 
     async def _dispatch(self, topic: str, payload: bytes | bytearray | object) -> None:
         parts = topic.split("/")

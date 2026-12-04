@@ -44,6 +44,48 @@ const char* central_state_name(CentralState state) {
   return "?";
 }
 
+const char* command_type_name(CommandType type) {
+  return type == CommandType::Arm ? "ARM" : "DISARM";
+}
+
+bool command_type_parse(const char* name, CommandType* out) {
+  if (strcmp(name, "ARM") == 0) {
+    *out = CommandType::Arm;
+    return true;
+  }
+  if (strcmp(name, "DISARM") == 0) {
+    *out = CommandType::Disarm;
+    return true;
+  }
+  return false;
+}
+
+const char* command_outcome_name(CommandOutcome outcome) {
+  switch (outcome) {
+    case CommandOutcome::Forwarded: return "FORWARDED";
+    case CommandOutcome::Expired: return "EXPIRED";
+    case CommandOutcome::Duplicate: return "DUPLICATE";
+    case CommandOutcome::Invalid: return "INVALID";
+    case CommandOutcome::Confirmed: return "CONFIRMED";
+    case CommandOutcome::Refused: return "REFUSED";
+    case CommandOutcome::NoResponse: return "NO_RESPONSE";
+  }
+  return "?";
+}
+
+CommandStage command_outcome_stage(CommandOutcome outcome) {
+  switch (outcome) {
+    case CommandOutcome::Confirmed:
+    case CommandOutcome::Refused:
+    case CommandOutcome::NoResponse: return CommandStage::Completed;
+    default: return CommandStage::Received;
+  }
+}
+
+const char* command_stage_name(CommandStage stage) {
+  return stage == CommandStage::Completed ? "COMPLETED" : "RECEIVED";
+}
+
 const char* origin_name(Origin origin) { return origin == Origin::Fpga ? "fpga" : "debug"; }
 
 bool zone_state_parse(const char* name, ZoneState* out) {

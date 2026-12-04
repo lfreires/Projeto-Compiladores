@@ -106,13 +106,143 @@ static void test_small_buffer_returns_zero_instead_of_truncating() {
                                           "debug_button", out, sizeof(out)));
 }
 
+// --- Comandos (FT-002) --------------------------------------------------------------------------
+
+static void test_iso8601_known_instants() {
+  int64_t ms = 0;
+  TEST_ASSERT_TRUE(codec_parse_iso8601_ms("1970-01-01T00:00:00Z", &ms));
+  TEST_ASSERT_EQUAL_INT64(0, ms);
+  TEST_ASSERT_TRUE(codec_parse_iso8601_ms("2026-12-03T14:20:15.000Z", &ms));
+  TEST_ASSERT_EQUAL_INT64(1796307615000LL, ms);
+  TEST_ASSERT_TRUE(codec_parse_iso8601_ms("2024-02-29T23:59:59.5Z", &ms));  // ano bissexto
+  TEST_ASSERT_EQUAL_INT64(1709251199500LL, ms);
+}
+
+static void test_iso8601_rejects_other_formats() {
+  int64_t ms = 0;
+  TEST_ASSERT_FALSE(codec_parse_iso8601_ms("2026-12-03T14:20:15+00:00", &ms));  // só "Z"
+  TEST_ASSERT_FALSE(codec_parse_iso8601_ms("2026-12-03 14:20:15Z", &ms));
+  TEST_ASSERT_FALSE(codec_parse_iso8601_ms("2026-13-03T14:20:15Z", &ms));
+  TEST_ASSERT_FALSE(codec_parse_iso8601_ms("2026-12-03T14:20:15.Z", &ms));
+  TEST_ASSERT_FALSE(codec_parse_iso8601_ms("", &ms));
+}
+
+static const char* CMD_EXAMPLE =  // contracts/mqtt/examples/cmd.arm.json
+    "{\"schema\":\"perimeter.cmd/1\",\"cmd_id\":\"6f1c2b9e-3d4a-4b8e-9a51-2c7d8e9f0a12\","
+    "\"type\":\"ARM\",\"issued_at\":\"2026-12-03T14:20:00.000Z\","
+    "\"expires_at\":\"2026-12-03T14:20:15.000Z\",\"requested_by\":\"user:1\"}";
+
+static void test_decode_contract_command() {
+  DecodedCommand c;
+  TEST_ASSERT_EQUAL(static_cast<int>(DecodeStatus::Ok),
+                    static_cast<int>(codec_decode_command(CMD_EXAMPLE, strlen(CMD_EXAMPLE), &c)));
+  TEST_ASSERT_EQUAL_STRING("6f1c2b9e-3d4a-4b8e-9a51-2c7d8e9f0a12", c.cmd_id);
+  TEST_ASSERT_EQUAL(static_cast<int>(CommandType::Arm), static_cast<int>(c.type));
+  TEST_ASSERT_EQUAL_INT64(1796307615000LL, c.expires_at_ms);
+}
+
+static void test_bad_command_keeps_cmd_id_when_present() {
+  const char* bad_type =
+      "{\"schema\":\"perimeter.cmd/1\",\"cmd_id\":\"6f1c2b9e-3d4a-4b8e-9a51-2c7d8e9f0a12\","
+      "\"type\":\"OPEN\",\"expires_at\":\"2026-12-03T14:20:15.000Z\"}";
+  DecodedCommand c;
+  TEST_ASSERT_EQUAL(static_cast<int>(DecodeStatus::BadPayload),
+                    static_cast<int>(codec_decode_command(bad_type, strlen(bad_type), &c)));
+  TEST_ASSERT_EQUAL_STRING("6f1c2b9e-3d4a-4b8e-9a51-2c7d8e9f0a12", c.cmd_id);  // responde INVALID
+
+  const char* bad_id = "{\"schema\":\"perimeter.cmd/1\",\"cmd_id\":\"123\",\"type\":\"ARM\"}";
+  TEST_ASSERT_EQUAL(static_cast<int>(DecodeStatus::BadPayload),
+                    static_cast<int>(codec_decode_command(bad_id, strlen(bad_id), &c)));
+  TEST_ASSERT_EQUAL_STRING("", c.cmd_id);  // sem id válido: não há a quem responder
+
+  const char* not_json = "{arm";
+  TEST_ASSERT_EQUAL(static_cast<int>(DecodeStatus::BadPayload),
+                    static_cast<int>(codec_decode_command(not_json, strlen(not_json), &c)));
+}
+
+static void test_cmd_result_stages_and_optional_fields() {
+  char out[384];
+  CommandResult received{};
+  strncpy(received.cmd_id, "6f1c2b9e-3d4a-4b8e-9a51-2c7d8e9f0a12", CMD_ID_LEN);
+  received.outcome = CommandOutcome::Forwarded;
+  TEST_ASSERT_GREATER_THAN(0, codec_encode_cmd_result(sample_meta(nullptr), received, out,
+                                                      sizeof(out)));
+  JsonDocument doc = parse(out);
+  TEST_ASSERT_EQUAL_STRING("perimeter.cmd_result/1", doc["schema"]);
+  TEST_ASSERT_EQUAL_STRING("RECEIVED", doc["stage"]);
+  TEST_ASSERT_EQUAL_STRING("FORWARDED", doc["outcome"]);
+  TEST_ASSERT_FALSE(doc["central_state"].is<const char*>());
+  TEST_ASSERT_FALSE(doc["reason"].is<const char*>());
+
+  CommandResult refused = received;
+  refused.outcome = CommandOutcome::Refused;
+  refused.has_central_state = true;
+  refused.central = CentralState::Armada;
+  strncpy(refused.reason, "debug_refused", REASON_MAX_LEN - 1);
+  codec_encode_cmd_result(sample_meta(nullptr), refused, out, sizeof(out));
+  doc = parse(out);
+  TEST_ASSERT_EQUAL_STRING("COMPLETED", doc["stage"]);
+  TEST_ASSERT_EQUAL_STRING("REFUSED", doc["outcome"]);
+  TEST_ASSERT_EQUAL_STRING("ARMADA", doc["central_state"]);
+  TEST_ASSERT_EQUAL_STRING("debug_refused", doc["reason"]);
+}
+
+// --- Revisão da FT-002: item 3 (campos obrigatórios e datas) e item 5 (UUID) ---------------------
+
+static DecodeStatus decode(const char* json, DecodedCommand* out) {
+  return codec_decode_command(json, strlen(json), out);
+}
+
+static void test_command_without_required_fields_is_bad_payload() {
+  DecodedCommand c;
+  const char* no_issued_at =
+      "{\"schema\":\"perimeter.cmd/1\",\"cmd_id\":\"6f1c2b9e-3d4a-4b8e-9a51-2c7d8e9f0a12\","
+      "\"type\":\"ARM\",\"expires_at\":\"2026-12-03T14:20:15.000Z\",\"requested_by\":\"x\"}";
+  TEST_ASSERT_EQUAL(static_cast<int>(DecodeStatus::BadPayload),
+                    static_cast<int>(decode(no_issued_at, &c)));
+  const char* no_requested_by =
+      "{\"schema\":\"perimeter.cmd/1\",\"cmd_id\":\"6f1c2b9e-3d4a-4b8e-9a51-2c7d8e9f0a12\","
+      "\"type\":\"ARM\",\"issued_at\":\"2026-12-03T14:20:00.000Z\","
+      "\"expires_at\":\"2026-12-03T14:20:15.000Z\"}";
+  TEST_ASSERT_EQUAL(static_cast<int>(DecodeStatus::BadPayload),
+                    static_cast<int>(decode(no_requested_by, &c)));
+}
+
+static void test_impossible_dates_are_rejected() {
+  int64_t ms = 0;
+  TEST_ASSERT_FALSE(codec_parse_iso8601_ms("2026-02-31T00:00:00Z", &ms));
+  TEST_ASSERT_FALSE(codec_parse_iso8601_ms("2026-02-29T00:00:00Z", &ms));  // 2026 não é bissexto
+  TEST_ASSERT_FALSE(codec_parse_iso8601_ms("2026-04-31T00:00:00Z", &ms));
+  TEST_ASSERT_FALSE(codec_parse_iso8601_ms("2100-02-29T00:00:00Z", &ms));  // múltiplo de 100
+  TEST_ASSERT_TRUE(codec_parse_iso8601_ms("2000-02-29T00:00:00Z", &ms));   // múltiplo de 400
+  TEST_ASSERT_TRUE(codec_parse_iso8601_ms("2028-02-29T23:59:59Z", &ms));
+}
+
+static void test_cmd_id_is_normalized_to_lowercase() {
+  const char* upper =
+      "{\"schema\":\"perimeter.cmd/1\",\"cmd_id\":\"6F1C2B9E-3D4A-4B8E-9A51-2C7D8E9F0A12\","
+      "\"type\":\"ARM\",\"issued_at\":\"2026-12-03T14:20:00.000Z\","
+      "\"expires_at\":\"2026-12-03T14:20:15.000Z\",\"requested_by\":\"painel\"}";
+  DecodedCommand c;
+  TEST_ASSERT_EQUAL(static_cast<int>(DecodeStatus::Ok), static_cast<int>(decode(upper, &c)));
+  TEST_ASSERT_EQUAL_STRING("6f1c2b9e-3d4a-4b8e-9a51-2c7d8e9f0a12", c.cmd_id);
+}
+
 int main() {
   UNITY_BEGIN();
+  RUN_TEST(test_command_without_required_fields_is_bad_payload);
+  RUN_TEST(test_impossible_dates_are_rejected);
+  RUN_TEST(test_cmd_id_is_normalized_to_lowercase);
   RUN_TEST(test_zone_event_matches_contract_example);
   RUN_TEST(test_central_event_has_no_zone_and_null_ts_without_clock);
   RUN_TEST(test_state_has_four_zones_and_optional_sensors);
   RUN_TEST(test_lwt_status_has_only_required_fields);
   RUN_TEST(test_diag_fields);
   RUN_TEST(test_small_buffer_returns_zero_instead_of_truncating);
+  RUN_TEST(test_iso8601_known_instants);
+  RUN_TEST(test_iso8601_rejects_other_formats);
+  RUN_TEST(test_decode_contract_command);
+  RUN_TEST(test_bad_command_keeps_cmd_id_when_present);
+  RUN_TEST(test_cmd_result_stages_and_optional_fields);
   return UNITY_END();
 }

@@ -7,7 +7,14 @@ import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 from pydantic import ValidationError
 
-from app.contracts.mqtt_v1 import DiagMessage, EventMessage, StateMessage, StatusMessage
+from app.contracts.mqtt_v1 import (
+    CommandMessage,
+    CommandResultMessage,
+    DiagMessage,
+    EventMessage,
+    StateMessage,
+    StatusMessage,
+)
 
 CONTRACTS = Path(__file__).resolve().parents[2] / "contracts" / "mqtt"
 SCHEMA = json.loads((CONTRACTS / "schemas" / "mqtt-v1.schema.json").read_text(encoding="utf-8"))
@@ -19,8 +26,8 @@ EXAMPLES = {
     "status.online.json": ("status", StatusMessage),
     "status.lwt.json": ("status", StatusMessage),
     "diag.json": ("diag", DiagMessage),
-    "cmd.arm.json": ("cmd", None),
-    "cmd_result.received.json": ("cmd_result", None),
+    "cmd.arm.json": ("cmd", CommandMessage),
+    "cmd_result.received.json": ("cmd_result", CommandResultMessage),
 }
 
 
@@ -71,3 +78,18 @@ def test_schema_and_model_reject_the_same_invalid_events(change: dict) -> None:
 def test_event_uid_follows_contract() -> None:
     event = EventMessage.model_validate(load("event.zone_alarm.json"))
     assert event.uid == "central-01:12:345"
+
+
+def test_outgoing_command_payload_matches_schema() -> None:
+    """O que o backend publica em `cmd` é válido pelo schema (inclusive o formato de horário)."""
+    message = CommandMessage.model_validate(load("cmd.arm.json"))
+    payload = json.loads(message.to_payload())
+    validator_for("cmd").validate(payload)
+    assert payload == load("cmd.arm.json")
+
+
+def test_cmd_result_outcome_must_match_stage() -> None:
+    payload = load("cmd_result.received.json") | {"outcome": "CONFIRMED"}  # RECEIVED não confirma
+    assert not validator_for("cmd_result").is_valid(payload)
+    with pytest.raises(ValidationError):
+        CommandResultMessage.model_validate(payload)

@@ -4,9 +4,11 @@ Espelham `contracts/mqtt/schemas/mqtt-v1.schema.json` (fonte de verdade). O test
 `tests/test_contract_examples.py` garante que ambos aceitam e recusam as mesmas mensagens.
 """
 
-from datetime import datetime
+import json
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Annotated, Literal, Self
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
@@ -131,10 +133,77 @@ class DiagMessage(_Strict):
     mqtt_reconnects: Annotated[int, Field(ge=0)]
 
 
-# Sufixo do tópico -> modelo. Comandos (cmd/cmd_result) entram na FT-002.
+class CommandType(StrEnum):
+    ARM = "ARM"
+    DISARM = "DISARM"
+
+
+class CommandStage(StrEnum):
+    RECEIVED = "RECEIVED"    # decisão do gateway (transporte)
+    COMPLETED = "COMPLETED"  # decisão da central (execução)
+
+
+class CommandOutcome(StrEnum):
+    FORWARDED = "FORWARDED"
+    EXPIRED = "EXPIRED"
+    DUPLICATE = "DUPLICATE"
+    INVALID = "INVALID"
+    CONFIRMED = "CONFIRMED"
+    REFUSED = "REFUSED"
+    NO_RESPONSE = "NO_RESPONSE"
+
+
+_OUTCOMES_BY_STAGE = {
+    CommandStage.RECEIVED: {CommandOutcome.FORWARDED, CommandOutcome.EXPIRED,
+                            CommandOutcome.DUPLICATE, CommandOutcome.INVALID},
+    CommandStage.COMPLETED: {CommandOutcome.CONFIRMED, CommandOutcome.REFUSED,
+                             CommandOutcome.NO_RESPONSE},
+}
+
+
+def iso_utc(moment: datetime) -> str:
+    """Horário no formato do contrato: UTC, milissegundos e sufixo Z (o que o firmware lê)."""
+    return moment.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+class CommandMessage(_Strict):
+    """Mensagem `cmd` publicada pelo backend (contrato, seção 5.5). Nunca retida."""
+
+    schema_: Literal["perimeter.cmd/1"] = Field(default="perimeter.cmd/1", alias="schema")
+    cmd_id: UUID
+    type: CommandType
+    issued_at: datetime
+    expires_at: datetime
+    requested_by: Annotated[str, StringConstraints(max_length=64)]
+
+    def to_payload(self) -> str:
+        return json.dumps({
+            "schema": self.schema_, "cmd_id": str(self.cmd_id), "type": self.type.value,
+            "issued_at": iso_utc(self.issued_at), "expires_at": iso_utc(self.expires_at),
+            "requested_by": self.requested_by,
+        })
+
+
+class CommandResultMessage(_Envelope):
+    schema_: Literal["perimeter.cmd_result/1"] = Field(alias="schema")
+    cmd_id: UUID
+    stage: CommandStage
+    outcome: CommandOutcome
+    central_state: CentralState | None = None
+    reason: Annotated[str, StringConstraints(max_length=64)] | None = None
+
+    @model_validator(mode="after")
+    def _outcome_matches_stage(self) -> Self:
+        if self.outcome not in _OUTCOMES_BY_STAGE[self.stage]:
+            raise ValueError(f"outcome {self.outcome} não pertence ao estágio {self.stage}")
+        return self
+
+
+# Sufixo do tópico -> modelo das mensagens que chegam dos dispositivos.
 INBOUND_MODELS: dict[str, type[_Strict]] = {
     "event": EventMessage,
     "state": StateMessage,
     "status": StatusMessage,
     "diag": DiagMessage,
+    "cmd_result": CommandResultMessage,
 }

@@ -12,9 +12,16 @@ from datetime import datetime
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.contracts.mqtt_v1 import DiagMessage, EventMessage, StateMessage, StatusMessage
+from app.contracts.mqtt_v1 import (
+    CommandResultMessage,
+    DiagMessage,
+    EventMessage,
+    StateMessage,
+    StatusMessage,
+)
 from app.core.bus import bus
 from app.core.db import utcnow
+from app.modules.commands.service import apply_command_result
 from app.modules.devices.models import Device, ZoneStatus
 from app.modules.events.models import Event
 from app.modules.incidents.rules import Action, notifies
@@ -147,3 +154,14 @@ async def handle_diag(session: AsyncSession, msg: DiagMessage) -> None:
     device.last_diag = msg.model_dump(mode="json", by_alias=True)
     await session.commit()
     bus.publish("diag", device_id=msg.device_id)
+
+
+async def handle_cmd_result(session: AsyncSession, msg: CommandResultMessage) -> None:
+    now = utcnow()
+    await _touch_device(session, msg.device_id, now)
+    command = await apply_command_result(session, msg, now)
+    await session.commit()
+    log.info("cmd_result %s %s/%s -> %s", msg.cmd_id, msg.stage, msg.outcome,
+             command.status if command else "sem mudança")
+    if command is not None:
+        bus.publish("command", device_id=msg.device_id, cmd_id=str(msg.cmd_id))

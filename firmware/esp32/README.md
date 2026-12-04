@@ -37,6 +37,7 @@ No monitor serial, digite `help`:
 | `central <ESTADO>` | Central → `DESARMADA`, `ARMADA`, `ATRASO` ou `DISPARO` |
 | `arm` / `disarm` | Central armada com zonas `VIGIA` / desarmada com zonas `MONITORA` |
 | `degraded on\|off` | Sinal `MODO_DEGRADADO` |
+| `reply accept\|refuse\|silent` | Como a central simulada responde a comandos do painel/API (padrão: accept) |
 | `hang` | Trava a tarefa gateway; o watchdog reinicia a placa em 15 s (motivo `TASK_WDT`) |
 | `status` | Retrato atual, conexão, `boot_id`, `seq`, fila e reconexões |
 
