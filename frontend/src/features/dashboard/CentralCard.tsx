@@ -5,8 +5,15 @@ import { StatusBadge } from '../../components/StatusBadge'
 import { TestBadge } from '../../components/TestBadge'
 import { RelativeTime } from '../../components/RelativeTime'
 import { dateTime } from '../../lib/format'
+import type { ReactNode } from 'react'
 
-export function CentralCard({ device }: { device: components['schemas']['DeviceOverview'] }) {
+export function CentralCard({
+  device,
+  children,
+}: {
+  device: components['schemas']['DeviceOverview']
+  children?: ReactNode
+}) {
   const ConnectionIcon = device.online ? Wifi : WifiOff
   return (
     <section
@@ -49,6 +56,7 @@ export function CentralCard({ device }: { device: components['schemas']['DeviceO
           Última mensagem: <span className="tabular-nums">{dateTime(device.last_seen_at)}</span>
         </span>
       </div>
+      {children}
     </section>
   )
 }

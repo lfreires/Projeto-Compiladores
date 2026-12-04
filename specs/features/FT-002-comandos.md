@@ -38,7 +38,7 @@ O `cmd_id` (UUID) é gerado pelo painel, o que torna o POST idempotente. `cmd` n
 |---|---|---|---|
 | WS-A Backend + simulador | `ft-002/ws-a-backend` | `backend/**` (módulo `commands`), `tools/simulate_device.py`, `contracts/api/**` | DONE |
 | WS-B Firmware | `ft-002/ws-b-firmware` | `firmware/esp32/**` | DONE (bancada pendente) |
-| WS-C Painel | `ft-002/ws-c-frontend` | `frontend/**` | READY |
+| WS-C Painel | `ft-002/ws-c-frontend` | `frontend/**` | IN_REVIEW |
 
 - **WS-A:** tabela `commands`; `POST /api/devices/{id}/commands`, `GET /api/devices/{id}/commands`,
   `GET /api/commands/{cmd_id}`; publicação MQTT; ingestão de `cmd_result`; varredura de expiração;
@@ -86,3 +86,14 @@ O `cmd_id` (UUID) é gerado pelo painel, o que torna o POST idempotente. `cmd` n
 | 2026-12-04 | WS-B | `tools/test_firmware_native.ps1` antes e depois | Com o `codec`/`command_guard` antigos a suíte falha (saída 1); com as correções, 45 testes passando |
 | 2026-12-04 | WS-B | `pio run -e debug -e release`; `pio check -e debug` | Builds ok sem avisos do projeto; cppcheck sem defeitos |
 | 2026-12-04 | Integração | Merge no `main`; `pnpm gen:api` regenerando `frontend/src/api/schema.d.ts` com a API v0.2 | Tipos dos comandos incluídos; `pnpm lint`, 60 testes e build do painel passando |
+| 2026-12-04 | WS-C | `git switch -c ft-002/ws-c-frontend main`, base `9dd8ce1`; conferir `CommandOut` e `CommandCreate` no schema | Branch criada a partir do main integrado; tipos presentes antes da implementação |
+| 2026-12-04 | WS-C | `VITE_USE_FIXTURES=true`; ciclo local com exemplos de comandos; Vitest para confirmação, recusa e silêncio | PENDING → FORWARDED → resultado; nenhum fetch; overview preservado durante a pendência e novo retrato simulado somente após confirmação. Reenvio mantém o UUID; desarme sem confirmação é impedido |
+| 2026-12-04 | WS-C | Backend local e `uv run "D:\CamelCaseSolutions\Projetos\Projeto Newton\tools\simulate_device.py"`; selecionar `central-sim`; `reply accept`; clicar Armar | CA-1: painel mostrou CONFIRMED e overview ARMADA em até 0,73 s, limite superior medido do clique até a leitura da interface. Durante a pendência, a ação ficou desabilitada e o estado reportado foi preservado |
+| 2026-12-04 | WS-C | Abrir e cancelar o diálogo de Desarmar; repetir e confirmar; POST direto sem `confirm: true` | CA-2: cancelar não criou pedido; confirmar enviou DISARM e mostrou DESARMADA/CONFIRMED em até 0,63 s. API recusou o corpo sem confirmação com HTTP 422 |
+| 2026-12-04 | WS-C | Simulador `reply refuse`; desarmar pelo painel com confirmação | CA-3: REFUSED com motivo `debug_refused` explicado; overview permaneceu ARMADA |
+| 2026-12-04 | WS-C | Simulador `reply silent`; enviar pelo painel e acompanhar até o resultado | CA-4: FORWARDED com ação bloqueada → NO_RESPONSE/`central_silent`; 3,06 s entre emissão e conclusão no backend. Motivo visível e overview ARMADA preservado |
+| 2026-12-04 | WS-C | Intermediário HTTP local de teste segura o POST iniciado online; comando `offline` no simulador; liberar POST para o backend real e acompanhar no painel | CA-5: offline visível, controles bloqueados, último estado ARMADA preservado; PENDING → NO_RESPONSE/`gateway_silent` em 15,67 s no backend. Ao reiniciar o simulador, nenhum desarme antigo executado; comando continuou terminal e central reportou ARMADA |
+| 2026-12-04 | WS-C | Intermediário HTTP local injeta um pedido concorrente antes de encaminhar o POST do painel; backend e simulador reais, `reply silent` | CA-9: backend devolveu HTTP 409 com `pending_cmd_id`; painel avisou sobre a pendência, acompanhou o pedido existente até NO_RESPONSE e liberou o controle. Segundo clique normal permanece bloqueado durante pendência; nenhum código do backend alterado |
+| 2026-12-04 | WS-C | `pnpm gen:api`; `git diff --exit-code -- src/api/schema.d.ts`; `pnpm lint`; `pnpm test`; `pnpm build` | Todos exit 0; schema sem diferença, formatação/ESLint sem avisos, 106 testes em 8 arquivos aprovados e build concluído (JS 153,48 kB gzip). HTTP 200/201/404/409/422/503, falha de rede, UUID no reenvio e polling sem SSE cobertos com respostas simuladas |
+| 2026-12-04 | WS-C | Chrome Device Toolbar em 375 px e 1440 px, temas claro e escuro; inspecionar painel, diálogo e histórico; fechar diálogo por Escape | Quatro combinações visuais conferidas, sem corte dos controles ou overflow horizontal observado; diálogo legível nos dois tamanhos/temas; Escape fecha e restaura foco. Histórico dos cinco pedidos com status, motivo, horário e solicitante conferido |
+| 2026-12-04 | WS-C | Encerramento da frente | IN_REVIEW; revisão cruzada pendente. Integração feita com simulador, sem acionar ou gravar a ESP32; os ensaios físicos da WS-B continuam pendentes. Nenhum push, merge ou PR |

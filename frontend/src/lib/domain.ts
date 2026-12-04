@@ -1,5 +1,7 @@
 import {
   BellRing,
+  CheckCircle2,
+  Clock3,
   CircleHelp,
   Eye,
   Lock,
@@ -10,6 +12,7 @@ import {
   Timer,
   TriangleAlert,
   Unlock,
+  XCircle,
   Wifi,
   WifiOff,
   type LucideIcon,
@@ -47,6 +50,32 @@ export const eventTypes = {
   device_online: { label: 'Central conectada', tone: 'ok', icon: Wifi },
   device_offline: { label: 'Central desconectada', tone: 'muted', icon: WifiOff },
 } satisfies Record<string, Presentation>
+
+export const commandStates = {
+  PENDING: { label: 'Enviando…', tone: 'neutral', icon: Timer },
+  FORWARDED: { label: 'Aguardando a central…', tone: 'warning', icon: Timer },
+  CONFIRMED: { label: 'Confirmado', tone: 'ok', icon: CheckCircle2 },
+  REFUSED: { label: 'Recusado', tone: 'warning', icon: XCircle },
+  EXPIRED: { label: 'Expirado antes de chegar', tone: 'warning', icon: Clock3 },
+  INVALID: { label: 'Recusado pelo gateway', tone: 'warning', icon: TriangleAlert },
+  NO_RESPONSE: { label: 'Sem confirmação', tone: 'warning', icon: CircleHelp },
+} satisfies Record<components['schemas']['CommandStatus'], Presentation>
+
+const commandReasons: Record<string, string> = {
+  debug_refused: 'A central simulada recusou o pedido.',
+  central_silent: 'A central não respondeu em 3 segundos.',
+  gateway_silent: 'O gateway não respondeu no prazo de 15 segundos.',
+  expired: 'O pedido chegou depois do prazo de validade.',
+  clock_not_synced: 'O relógio do gateway ainda não está sincronizado.',
+  bad_payload: 'O gateway recebeu um pedido inválido.',
+  duplicate: 'Este pedido já foi recebido; nada foi executado novamente.',
+}
+
+export const commandPresentation = (value: string | null) => lookup(commandStates, value)
+export const commandReason = (value: string | null) =>
+  value ? (Object.hasOwn(commandReasons, value) ? commandReasons[value] : value) : null
+export const commandTypeLabel = (value: components['schemas']['CommandType']) =>
+  value === 'ARM' ? 'Armar' : 'Desarmar'
 
 function lookup(table: Record<string, Presentation>, value: string | null): Presentation {
   if (!value) return { label: 'Sem dados', tone: 'muted', icon: CircleHelp }
