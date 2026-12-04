@@ -22,18 +22,19 @@ firmware/esp32/
 │   ├── domain/           tipos do domínio: ZoneState, CentralState, CentralReport + conversão p/ texto
 │   ├── report_diff/      compara dois retratos → lista de mudanças (puro)
 │   ├── codec/            JSON do contrato (puro)
-│   ├── outbox/           fila de saída com reenvio até PUBACK (puro)
+│   ├── event_outbox/     fila de saída com reenvio até PUBACK (puro)
 │   ├── event_source/     interface comum das origens (fila de retratos)
 │   ├── debug_source/     botões + console serial (só no build debug)
 │   ├── device_info/      boot_id (NVS), motivo do reset, versão, relógio SNTP
 │   ├── net/              Wi-Fi + sessão MQTT (espMqttClientSecure)
 │   ├── watchdog/         Task Watchdog (API esp_task_wdt)
 │   └── gateway/          tarefa principal: orquestra tudo acima
-└── test/                 testes Unity (ambiente native): domain, report_diff, codec, outbox
+└── test/                 testes Unity (ambiente native): domain, report_diff, codec, event_outbox
 ```
 
 Módulos marcados como **puros** não usam Arduino nem FreeRTOS: compilam e são testados no PC
-(`pio test -e native`). Isso concentra a lógica testável longe do hardware.
+(`pio test -e native`; no Windows, `tools/test_firmware_native.ps1` roda em contêiner Linux).
+Isso concentra a lógica testável longe do hardware.
 
 ## 3. Separação da origem dos eventos
 
@@ -71,6 +72,9 @@ demais só se comunicam pela `report_queue`. Sem mutex, sem dados compartilhados
 - `state` não usa a fila: publica-se o retrato mais recente (retido) na reconexão e a cada mudança.
 - `diag` (QoS 0) só é enviado conectado.
 - Reenvios são seguros: o backend deduplica por `device_id:boot_id:seq`.
+- O cliente MQTT (espMqttClient) também guardaria cópias próprias das publicações QoS 1; elas
+  são descartadas na desconexão (`clearQueue`) e o cliente não publica sem sessão
+  (`EMC_ALLOW_NOT_CONNECTED_PUBLISH=0`), para que a outbox seja a única responsável pelo reenvio.
 
 ## 6. Identidade, tempo e reinício
 
@@ -82,7 +86,8 @@ demais só se comunicam pela `report_queue`. Sem mutex, sem dados compartilhados
 
 ## 7. Conectividade
 
-- Wi-Fi e MQTT com espera progressiva: 1 s, 2 s, 4 s… até 30 s.
+- Wi-Fi e MQTT com espera progressiva: 1 s, 2 s, 4 s… até 30 s (cada tentativa de Wi-Fi tem ainda
+  10 s para associar antes de contar como falha).
 - MQTT: TLS validando a CA (`MQTT_CA_CERT`), usuário = `device_id`, keepalive 15 s,
   LWT `status{online:false}` retido, `clientId` = `device_id`.
 - Assinatura: `perimeter/v1/{device_id}/cmd` (FT-002).

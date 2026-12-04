@@ -32,7 +32,7 @@ estatísticas e filtros (FT-005), segundo canal (FT-006), IA (FT-007), GCP (FT-0
 | Frente | Branch | Arquivos/módulos (exclusivos) | Status |
 |---|---|---|---|
 | WS-A Backend + simulador | `ft-001/ws-a-backend` | `backend/**`, `tools/**`, `infra/local/**` | IN_PROGRESS |
-| WS-B Firmware | `ft-001/ws-b-firmware` | `firmware/esp32/**` | READY |
+| WS-B Firmware | `ft-001/ws-b-firmware` | `firmware/esp32/**`, `tools/test_firmware_native.ps1` | IN_REVIEW |
 | WS-C Painel | `ft-001/ws-c-frontend` | `frontend/**` | READY |
 
 Ordem e paralelismo: WS-C começa imediatamente usando as fixtures de `contracts/api/examples/`.
@@ -50,7 +50,9 @@ Falta:
 
 ### WS-B — firmware
 Arquitetura e padrões: [FIRMWARE.md](../../docs/architecture/FIRMWARE.md), [FIRMWARE_STANDARDS.md](../../docs/engineering/FIRMWARE_STANDARDS.md), [ESP32_PINOUT.md](../../docs/hardware/ESP32_PINOUT.md).
-Ambientes `debug`, `release` e `native`; testes Unity para `domain`, `report_diff`, `codec`, `outbox`.
+Ambientes `debug`, `release` e `native`; testes Unity para `domain`, `report_diff`, `codec`, `event_outbox`.
+Uso, botões e comandos de console: [`firmware/esp32/README.md`](../../firmware/esp32/README.md).
+Pendente de hardware: gravar na ESP32 e validar CA-1, CA-3, CA-7, CA-8 e CA-10 na bancada.
 
 ### WS-C — painel
 Arquitetura e design: [FRONTEND.md](../../docs/architecture/FRONTEND.md) · contrato: [API](../../contracts/api/README.md).
@@ -135,7 +137,7 @@ Os gatilhos avançados (falhas, cenários simultâneos) são da FT-004 (P-07).
 | Contrato API | `backend/tests/test_api_examples.py` (WS-A) | Fixtures ↔ modelos de resposta |
 | Unitário | `backend/tests/test_incident_rules.py`, `test_alert_email.py` | CA-5, CA-6, CA-4 (conteúdo) |
 | Integração | Stack local + `tools/simulate_device.py` | CA-2, CA-4, CA-5, CA-6, CA-7 |
-| Unitário firmware | `firmware/esp32/test/` (`pio test -e native`) | diff, codec, outbox |
+| Unitário firmware | `firmware/esp32/test/` (`pio test -e native`) | domain, diff, codec, event_outbox (fila offline/reenvio, base do CA-8) |
 | Hardware | ESP32 real | CA-1, CA-3, CA-7, CA-8, CA-10 |
 | Frontend | Vitest (`lib/domain.ts`) + inspeção nos dois tamanhos e temas | CA-3, CA-12 |
 
@@ -148,3 +150,6 @@ Os gatilhos avançados (falhas, cenários simultâneos) são da FT-004 (P-07).
 |---|---|---|---|
 | 2026-12-03 | WS-A | `cd backend && uv run ruff check . && uv run pytest` | ruff ok; 30 testes passando |
 | 2026-12-03 | WS-A | Backend em Docker: `GET /api/health` | API ok; `mqtt_connected: false` (KI-01) |
+| 2026-12-04 | WS-B | `pio run -e debug` / `pio run -e release` (Arduino-ESP32 2.0.17, espMqttClient 1.7.3) | Ambos compilam sem avisos do projeto; debug: RAM 19,9%, flash 75,1%; release: RAM 19,8%, flash 71,0% |
+| 2026-12-04 | WS-B | `tools/test_firmware_native.ps1` (Unity em contêiner Linux) | 21 testes passando: domain, report_diff, codec, event_outbox |
+| 2026-12-04 | WS-B | `xtensa-esp32-elf-nm` nos dois `firmware.elf` procurando símbolos do Debug Source | CA-11: debug = 4 símbolos, release = 0 |

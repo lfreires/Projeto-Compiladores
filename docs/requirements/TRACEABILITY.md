@@ -8,9 +8,9 @@ Atualize a coluna **Evidência** quando o teste for de fato executado (regra R5 
 | Requisito | Feature(s) | Verificação | Evidência |
 |---|---|---|---|
 | RF-12 interface FPGA–ESP32 (contrato) | FT-009 | Vetores de teste do protocolo | — |
-| RF-13 watchdog e recuperação | FT-001 (WDT), FT-002 (comandos antigos), FT-009 (reler estado) | Travamento injetado + log do motivo do reset | — |
+| RF-13 watchdog e recuperação | FT-001 (WDT), FT-002 (comandos antigos), FT-009 (reler estado) | Travamento injetado (`hang`) + motivo do reset no `status` | — (implementado; requer ESP32) |
 | RF-14 fila offline e reconexão | FT-001 | CA-8 da FT-001 | — |
-| RF-15 modo debug | FT-001 (botões/console), FT-004 (cenários) | Build de produção sem o Debug Source | — |
+| RF-15 modo debug | FT-001 (botões/console), FT-004 (cenários) | Build de produção sem o Debug Source | 2026-12-04: release sem símbolos do Debug Source |
 | RF-16 MQTT/TLS/autenticação | FT-001 (dispositivo), FT-003 (usuário) | Conexão recusada sem certificado/credencial | — |
 | RF-17 QoS 1 e deduplicação | FT-001 | CA-2 da FT-001 | — |
 | RF-18 ciclo de vida do comando | FT-002 | Testes de comando pendente/confirmado/recusado/expirado | — |

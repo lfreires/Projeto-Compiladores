@@ -6,10 +6,10 @@ sem hierarquias de classes nem padrões de orientação a objetos artificiais (D
 ## Organização
 
 - Um módulo por pasta em `lib/<modulo>/`: `<modulo>.h` (interface pública documentada) e `<modulo>.cpp`.
-- Prefixo do módulo em todo símbolo público: `outbox_push()`, `net_is_connected()`, `report_diff_compute()`.
+- Prefixo do módulo em todo símbolo público: `event_outbox_push()`, `net_is_connected()`, `report_diff_compute()`.
 - Estado interno do módulo é `static` no `.cpp` (encapsulamento); nada de variáveis globais públicas.
 - `src/main.cpp` só compõe: inicializa módulos na ordem, cria tarefas, encerra o `loopTask`.
-- Módulos puros (`domain`, `report_diff`, `codec`, `outbox`) não incluem `Arduino.h` nem FreeRTOS,
+- Módulos puros (`domain`, `report_diff`, `codec`, `event_outbox`) não incluem `Arduino.h` nem FreeRTOS,
   para compilar no ambiente `native` e serem testados no PC.
 
 ## Tipos e constantes
@@ -44,5 +44,5 @@ sem hierarquias de classes nem padrões de orientação a objetos artificiais (D
 | Check | Comando |
 |---|---|
 | Compila (debug e release) | `pio run -e debug -e release` |
-| Testes no PC | `pio test -e native` |
+| Testes no PC | `pio test -e native` (Windows: `tools/test_firmware_native.ps1`) |
 | Análise estática | `pio check -e debug` (cppcheck) |
