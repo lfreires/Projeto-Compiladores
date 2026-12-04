@@ -21,6 +21,7 @@ Comandos (mesmos nomes do console do firmware, FT-001):
   disarm                 central DESARMADA, zonas MONITORA
   degraded on|off        sinal MODO_DEGRADADO
   replay                 republica o último evento com o MESMO seq (teste de duplicidade)
+  reply accept|refuse|silent   como a central simulada responde a comandos (padrão: accept)
   offline                derruba a conexão sem DISCONNECT (o broker publica o LWT) e encerra
   wait <segundos>        pausa
   status                 mostra o retrato atual
@@ -39,6 +40,7 @@ import threading
 import time
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
 
 import paho.mqtt.client as mqtt
 
@@ -50,6 +52,7 @@ BOOT_ID_FILE = ROOT / "infra" / "local" / "generated" / "sim_boot_id"  # fora do
 DEVICE_ID = "central-sim"
 TOPIC_ROOT = f"perimeter/v1/{DEVICE_ID}"
 DIAG_PERIOD_S = 30
+CENTRAL_RESPONSE_TIMEOUT_S = 3  # mesmo prazo do gateway (FT-002)
 FW_VERSION = "sim-0.1.0"
 
 ZONE_STATES = ("ISOLADA", "MONITORA", "VIGIA", "CONFIRMA", "AL_NORMAL", "AL_DEG")
@@ -95,6 +98,11 @@ class SimulatedGateway:
         self.started = time.monotonic()
         self.report = boot_report()
         self.last_event: dict | None = None
+        # Comandos (FT-002): mesmo comportamento do gateway, com resposta simulada (D-017).
+        self.reply_mode: Literal["accept", "refuse", "silent"] = "accept"
+        self.seen_cmd_ids: set[str] = set()
+        # Mensagens de comando chegam em outra thread: um lock serializa seq e retrato.
+        self.lock = threading.RLock()
         self.connected = threading.Event()
         self.diag_thread: threading.Thread | None = None
 
@@ -106,6 +114,7 @@ class SimulatedGateway:
             {"schema": "perimeter.status/1", "device_id": DEVICE_ID, "online": False,
              "boot_id": self.boot_id}), qos=1, retain=True)
         self.client.on_connect = self._on_connect
+        self.client.on_message = self._on_message
         self.client.connect(host, port, keepalive=15)
         self.client.loop_start()
         if not self.connected.wait(10):
@@ -122,6 +131,7 @@ class SimulatedGateway:
                                  "ts": now_iso()}, retain=True, wait=False)
         # Dentro do callback não se pode esperar PUBACK: o callback roda na thread de rede.
         self._publish_state(wait=False)
+        client.subscribe(f"{TOPIC_ROOT}/cmd", qos=1)
         self.connected.set()
         # Reconexões chamam este callback de novo: uma única tarefa de diagnóstico por execução.
         if self.diag_thread is None:
@@ -136,7 +146,8 @@ class SimulatedGateway:
             info.wait_for_publish(5)  # espera o PUBACK, como a outbox do firmware
 
     def _envelope(self) -> dict:
-        self.seq += 1
+        with self.lock:
+            self.seq += 1
         return {"device_id": DEVICE_ID, "boot_id": self.boot_id, "seq": self.seq,
                 "ts": now_iso(), "uptime_ms": int((time.monotonic() - self.started) * 1000),
                 "origin": "debug", "test": True}
@@ -159,6 +170,10 @@ class SimulatedGateway:
     # --- Retratos ---------------------------------------------------------------------------
     def apply(self, new_report: dict, reason: str) -> None:
         """Publica um evento por campo alterado e depois o retrato (mesma regra do gateway)."""
+        with self.lock:
+            self._apply(new_report, reason)
+
+    def _apply(self, new_report: dict, reason: str) -> None:
         old = self.report
         self.report = new_report
         common = {"central_state": new_report["central_state"],
@@ -191,6 +206,59 @@ class SimulatedGateway:
             return
         self._publish("event", self.last_event)
         print(f"  event seq={self.last_event['seq']} REPETIDO")
+
+    # --- Comandos (FT-002) ------------------------------------------------------------------
+    def _on_message(self, _client, _userdata, message) -> None:
+        # O callback roda na thread de rede, onde não se pode esperar PUBACK: trata em outra thread.
+        threading.Thread(target=self._handle_command, args=(message.payload,), daemon=True).start()
+
+    def _cmd_result(self, cmd_id: str, stage: str, outcome: str, reason: str | None = None,
+                    central_state: str | None = None) -> None:
+        payload = {"schema": "perimeter.cmd_result/1", **self._envelope(), "cmd_id": cmd_id,
+                   "stage": stage, "outcome": outcome}
+        if reason:
+            payload["reason"] = reason
+        if central_state:
+            payload["central_state"] = central_state
+        self._publish("cmd_result", payload)
+        print(f"  cmd_result {cmd_id[:8]} {stage}/{outcome}" + (f" ({reason})" if reason else ""))
+
+    def _handle_command(self, raw: bytes) -> None:
+        """Mesmas validações do gateway; a resposta da central é a escolhida em `reply`."""
+        try:
+            cmd = json.loads(raw)
+            cmd_id, cmd_type = str(cmd["cmd_id"]), cmd["type"]
+            expires_at = datetime.fromisoformat(cmd["expires_at"].replace("Z", "+00:00"))
+            if cmd_type not in ("ARM", "DISARM"):
+                raise ValueError(cmd_type)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            cmd_id = cmd.get("cmd_id") if isinstance(cmd, dict) else None
+            if cmd_id:
+                self._cmd_result(str(cmd_id), "RECEIVED", "INVALID", "bad_payload")
+            return
+        print(f"> comando {cmd_type} {cmd_id[:8]} (reply={self.reply_mode})")
+        with self.lock:
+            if cmd_id in self.seen_cmd_ids:
+                self._cmd_result(cmd_id, "RECEIVED", "DUPLICATE", "duplicate")
+                return
+            self.seen_cmd_ids.add(cmd_id)
+        if expires_at <= datetime.now(UTC):
+            self._cmd_result(cmd_id, "RECEIVED", "EXPIRED", "expired")
+            return
+        self._cmd_result(cmd_id, "RECEIVED", "FORWARDED")
+
+        if self.reply_mode == "silent":
+            time.sleep(CENTRAL_RESPONSE_TIMEOUT_S)  # o gateway desiste de esperar a central
+            self._cmd_result(cmd_id, "COMPLETED", "NO_RESPONSE", "central_silent")
+        elif self.reply_mode == "refuse":
+            self._cmd_result(cmd_id, "COMPLETED", "REFUSED", "debug_refused",
+                             self.report["central_state"])
+        else:
+            central, zones = (("ARMADA", "VIGIA") if cmd_type == "ARM"
+                              else ("DESARMADA", "MONITORA"))
+            self.apply({"central_state": central, "degraded": self.report["degraded"],
+                        "zones": [zone_snapshot(z, zones) for z in range(1, 5)]}, "debug_command")
+            self._cmd_result(cmd_id, "COMPLETED", "CONFIRMED", central_state=central)
 
     def drop_connection(self) -> None:
         """Fecha o socket sem DISCONNECT: o broker trata como queda e publica o LWT."""
@@ -227,6 +295,9 @@ def execute(gw: SimulatedGateway, line: str) -> bool:
             case "degraded" if rest[0] in ("on", "off"):
                 gw.apply({**copy.deepcopy(gw.report), "degraded": rest[0] == "on"},
                          "debug_console")
+            case "reply" if rest and rest[0] in ("accept", "refuse", "silent"):
+                gw.reply_mode = rest[0]
+                print(f"  central responderá: {rest[0]}")
             case "replay":
                 gw.replay()
             case "offline":

@@ -38,6 +38,8 @@ uv run tools/simulate_device.py --run "press 1; wait 1; press 2; disarm"
 
 Publica como `central-sim`, com os mesmos gatilhos do console do firmware, mais `replay`
 (reenvia o último evento com o mesmo `seq`) e `offline` (derruba a conexão para o broker publicar o LWT).
+Também responde a comandos do painel/API como a central simulada: `reply accept` (padrão),
+`reply refuse` ou `reply silent` (gateway responde `NO_RESPONSE` após 3 s).
 
 ## Testes de integração do backend
 

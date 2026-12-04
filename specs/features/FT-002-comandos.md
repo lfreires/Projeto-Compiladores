@@ -36,7 +36,7 @@ O `cmd_id` (UUID) é gerado pelo painel, o que torna o POST idempotente. `cmd` n
 
 | Frente | Branch | Arquivos/módulos (exclusivos) | Status |
 |---|---|---|---|
-| WS-A Backend + simulador | `ft-002/ws-a-backend` | `backend/**` (módulo `commands`), `tools/simulate_device.py`, `contracts/api/**` | READY |
+| WS-A Backend + simulador | `ft-002/ws-a-backend` | `backend/**` (módulo `commands`), `tools/simulate_device.py`, `contracts/api/**` | IN_REVIEW |
 | WS-B Firmware | `ft-002/ws-b-firmware` | `firmware/esp32/**` | READY |
 | WS-C Painel | `ft-002/ws-c-frontend` | `frontend/**` | READY |
 
@@ -65,3 +65,11 @@ O `cmd_id` (UUID) é gerado pelo painel, o que torna o POST idempotente. `cmd` n
 ## Evidências
 | Data | Frente | Comando / procedimento | Resultado |
 |---|---|---|---|
+| 2026-12-04 | WS-A | `uv run ruff check . ../tools`; `uv run pytest` com `TEST_DATABASE_URL` | ruff limpo; 83 testes (ciclo de vida, contrato `cmd`/`cmd_result`, fixtures v0.2, validação do POST, 11 de integração do serviço) |
+| 2026-12-04 | WS-A | Migração `0002` aplicada no backend do Docker | Tabela `commands` com índice único parcial de pendência |
+| 2026-12-04 | WS-A | API + simulador `reply accept` | CA-1: `CONFIRMED`, central `ARMADA` em < 1 s · CA-6: mesmo `cmd_id` → 200 com o mesmo comando · CA-2: `DISARM` sem `confirm` → 422 |
+| 2026-12-04 | WS-A | Simulador `reply refuse` | CA-3: `REFUSED` (`debug_refused`), central inalterada (`ARMADA`) |
+| 2026-12-04 | WS-A | Simulador `reply silent` | `FORWARDED` → CA-4: `NO_RESPONSE` (`central_silent`) ~3 s depois · CA-9: segundo pedido → 409 com o `pending_cmd_id` certo |
+| 2026-12-04 | WS-A | Sem gateway conectado | CA-5: `PENDING` → `NO_RESPONSE` (`gateway_silent`) após 15 s |
+| 2026-12-04 | WS-A | Assinante novo no tópico `cmd` após vários comandos | CA-11: nenhuma mensagem retida |
+| 2026-12-04 | WS-A | `openapi.json` regenerado (v0.2.0) | Endpoints, respostas 200/201/404/409/422/503 e campos de `CommandOut` iguais ao README do contrato; **o painel precisa rodar `pnpm gen:api` na WS-C** |

@@ -73,6 +73,10 @@ erDiagram
 | Testes | `test` em `events` e `incidents` | RF-24: excluir de estatísticas |
 | Antirrepetição | Única `(incident_id, kind, zone, channel)` | RF-30 |
 
-Tabelas futuras: `commands` (FT-002), `users`/`audit_log` (FT-003), `contacts` (FT-006).
+`commands` (FT-002): um registro por pedido de arme/desarme com status, motivo, horários de
+emissão, validade, repasse e conclusão e o estado efetivo informado pela central. Índice único
+parcial `uq_command_one_pending_per_device` impede dois comandos pendentes na mesma central.
+
+Tabelas futuras: `users`/`audit_log` (FT-003), `contacts` (FT-006).
 
 Migrações: toda alteração de modelo vem com migração Alembic (`uv run alembic revision --autogenerate`) revisada à mão.
