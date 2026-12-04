@@ -1,0 +1,9 @@
+{
+  "schema": "perimeter.status/1",
+  "device_id": "central-01",
+  "online": true,
+  "boot_id": 12,
+  "fw_version": "0.1.0",
+  "reset_reason": "POWERON",
+  "ts": "2026-12-03T14:00:00.000Z"
+}

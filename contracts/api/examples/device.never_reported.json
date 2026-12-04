@@ -1,0 +1,18 @@
+{
+  "id": "central-sim",
+  "online": true,
+  "stale": false,
+  "last_seen_at": "2026-12-03T17:05:00.000Z",
+  "online_changed_at": "2026-12-03T17:05:00.000Z",
+  "fw_version": "sim-0.1.0",
+  "boot_id": 1,
+  "reset_reason": "SIMULATOR",
+  "central_state": null,
+  "degraded": null,
+  "state_origin": null,
+  "state_test": null,
+  "state_received_at": null,
+  "zones": [],
+  "open_incident": null,
+  "diag": null
+}

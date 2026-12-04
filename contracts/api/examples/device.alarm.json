@@ -1,0 +1,46 @@
+{
+  "id": "central-01",
+  "online": true,
+  "stale": false,
+  "last_seen_at": "2026-12-03T17:05:12.512Z",
+  "online_changed_at": "2026-12-03T17:00:01.004Z",
+  "fw_version": "0.1.0",
+  "boot_id": 12,
+  "reset_reason": "POWERON",
+  "central_state": "ARMADA",
+  "degraded": true,
+  "state_origin": "debug",
+  "state_test": true,
+  "state_received_at": "2026-12-03T17:05:12.512Z",
+  "zones": [
+    { "zone": 1, "state": "AL_NORMAL", "al": true, "deg": false, "fault": false, "sensor_a": true, "sensor_b": true, "updated_at": "2026-12-03T17:05:12.512Z" },
+    { "zone": 2, "state": "CONFIRMA", "al": true, "deg": false, "fault": false, "sensor_a": true, "sensor_b": false, "updated_at": "2026-12-03T17:05:12.512Z" },
+    { "zone": 3, "state": "ISOLADA", "al": false, "deg": true, "fault": false, "sensor_a": null, "sensor_b": null, "updated_at": "2026-12-03T17:05:12.512Z" },
+    { "zone": 4, "state": "VIGIA", "al": false, "deg": false, "fault": false, "sensor_a": null, "sensor_b": null, "updated_at": "2026-12-03T17:05:12.512Z" }
+  ],
+  "open_incident": {
+    "id": 7,
+    "device_id": "central-01",
+    "status": "OPEN",
+    "zones": [1, 2],
+    "confirmed": true,
+    "degraded": false,
+    "test": true,
+    "opened_at": "2026-12-03T17:05:10.120Z",
+    "last_event_at": "2026-12-03T17:05:12.512Z",
+    "closed_at": null
+  },
+  "diag": {
+    "schema": "perimeter.diag/1",
+    "device_id": "central-01",
+    "boot_id": 12,
+    "uptime_ms": 311000,
+    "ts": "2026-12-03T17:05:00.000Z",
+    "free_heap": 182344,
+    "min_free_heap": 170112,
+    "wifi_rssi": -58,
+    "outbox_depth": 0,
+    "outbox_dropped": 0,
+    "mqtt_reconnects": 0
+  }
+}

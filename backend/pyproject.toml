@@ -1,0 +1,43 @@
+[project]
+name = "perimeter-backend"
+version = "0.1.0"
+description = "Backend do sistema perimÃ©trico: ingestÃ£o MQTT, incidentes, notificaÃ§Ãµes e API"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "asyncpg>=0.30",
+    "alembic>=1.14",
+    "aiomqtt>=2.3",
+    "sse-starlette>=2.1",
+    "aiosmtplib>=3.0",
+    "tzdata>=2024.2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.8",
+    "jsonschema[format-nongpl]>=4.23",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff.lint.per-file-ignores]
+"migrations/versions/*" = ["E501"]
+"app/**/router.py" = ["B008"]  # Depends() em default é o padrão do FastAPI

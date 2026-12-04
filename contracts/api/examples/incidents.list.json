@@ -1,0 +1,4 @@
+[
+  { "id": 7, "device_id": "central-01", "status": "OPEN", "zones": [1, 2], "confirmed": true, "degraded": false, "test": true, "opened_at": "2026-12-03T17:05:10.120Z", "last_event_at": "2026-12-03T17:05:12.512Z", "closed_at": null },
+  { "id": 6, "device_id": "central-01", "status": "CLOSED", "zones": [3], "confirmed": false, "degraded": true, "test": true, "opened_at": "2026-12-03T15:10:00.000Z", "last_event_at": "2026-12-03T15:12:30.000Z", "closed_at": "2026-12-03T15:12:30.000Z" }
+]

@@ -1,0 +1,18 @@
+{
+  "schema": "perimeter.state/1",
+  "device_id": "central-01",
+  "boot_id": 12,
+  "seq": 347,
+  "ts": "2026-12-03T14:05:12.400Z",
+  "uptime_ms": 734570,
+  "origin": "debug",
+  "test": true,
+  "central_state": "ARMADA",
+  "degraded": true,
+  "zones": [
+    { "zone": 1, "state": "AL_NORMAL", "al": true, "deg": false, "fault": false, "sensors": { "a": true, "b": true } },
+    { "zone": 2, "state": "VIGIA", "al": false, "deg": false, "fault": false },
+    { "zone": 3, "state": "ISOLADA", "al": false, "deg": true, "fault": false },
+    { "zone": 4, "state": "VIGIA", "al": false, "deg": false, "fault": false, "sensors": null }
+  ]
+}

@@ -1,0 +1,106 @@
+# Registro de decisões
+
+Fonte de verdade das decisões do projeto. Cada decisão aprovada recebe um ID `D-NNN`.
+Decisões com impacto arquitetural amplo serão promovidas a ADR (`docs/decisions/ADR-NNN-*.md`)
+quando o Spec Definition Package completo for montado.
+
+| ID | Decisão | Status |
+|---|---|---|
+| D-001 | Ritmo acelerado: fluxo vertical local primeiro | Aprovada |
+| D-002 | ESP32 clássica WROOM-32 | Aprovada |
+| D-003 | Equipe de uma pessoa | Aprovada |
+| D-004 | Firmware Arduino (C++), espMqttClient, PlatformIO | Aprovada |
+| D-005 | Backend Python + FastAPI, monólito modular | Aprovada |
+| D-006 | PostgreSQL | Aprovada |
+| D-007 | Frontend React web responsivo, sem app nativo | Aprovada |
+| D-008 | Contrato MQTT v1 com QoS 1 | Aprovada |
+| D-009 | Google Cloud Platform como nuvem; desenvolvimento local em Docker | Aprovada |
+| D-010 | Spec Definition Package completo antes do desenvolvimento paralelo | Aprovada |
+| D-011 | FT-001 dividida em três frentes paralelas: backend, firmware e painel | Aprovada |
+| D-012 | Frentes paralelas em git worktrees, uma branch por frente, integração por pull request | Aprovada |
+| D-013 | Frontend com shadcn/ui + Tailwind CSS | Aprovada |
+| D-014 | Tema escuro por padrão com alternância para claro | Aprovada |
+
+## Decisões pendentes
+
+| ID | Pergunta | Bloqueia | Proposta atual |
+|---|---|---|---|
+| P-01 | Qual o prazo final da disciplina? | Planejamento | — |
+| P-02 | Interface FPGA–ESP32: UART, GPIO paralelo ou UART + GPIOs dedicados? | FT-009 | UART + GPIOs dedicados |
+| P-03 | Topologia na GCP (VM única x VM + Cloud Run + Cloud SQL), região, orçamento | FT-008 | VM única com o compose |
+| P-04 | Autenticação de usuários (Firebase Auth/Identity Platform x própria) | FT-003 | — |
+| P-05 | Canais de notificação (e-mail + Telegram, WhatsApp ou SMS) | FT-006 | — |
+| P-06 | Estratégia de IA (modelo/serviço, funções, voz) | FT-007 | Gemini via Vertex AI + funções do backend |
+| P-07 | Gatilhos de eventos artificiais avançados (botões extras x console x combinações) | FT-004 | Console serial + 4 botões (já na FT-001) |
+| P-08 | Criação do repositório público no GitHub e CI | FT-010 | — |
+| P-09 | Barreira óptica: FC-51 refletivo x emissor + receptor | Etapa 2 | — |
+| P-10 | Nome do projeto | README | "Projeto Newton" (provisório) |
+
+---
+
+## D-001 — Ritmo acelerado, fluxo vertical local primeiro
+- **Contexto:** o usuário quer ESP32 + backend + front funcionando no mesmo dia (2026-12-03).
+- **Alternativas:** processo completo de definição (7 rodadas) antes de codar; codar sem spec.
+- **Justificativa:** spec mínima (contrato + feature) preserva o SDD sem bloquear a entrega.
+- **Resultado:** FT-001 roda 100% local (Docker); demais rodadas seguem em paralelo.
+- **Impactos:** prazo final da disciplina ainda **em aberto**; GCP, IA, UART e notificações reais ficam para features seguintes.
+
+## D-002 — ESP32 clássica WROOM-32
+- **Alternativas:** ESP32-S3 (USB-JTAG nativo), ESP32-C3/C6.
+- **Justificativa:** placa disponível; recursos suficientes.
+- **Impactos:** GPIO 34–39 só entrada e sem pull-up; evitar strapping (0, 2, 5, 12, 15) e flash (6–11) para entradas; UART2 (GPIO 16/17) reservada à Basys 3; fila offline limitada por 520 KB de SRAM. Modelo exato do DevKit a confirmar com `esptool`.
+
+## D-003 — Equipe de uma pessoa
+- **Impactos:** código priorizando explicabilidade (arguição individual); revisão humana única, logo CI, testes de contrato e revisão de código por pull request têm peso maior.
+
+## D-004 — Firmware Arduino com espMqttClient, compilado pelo PlatformIO
+- **Alternativas:** ESP-IDF puro (recomendado inicialmente), Arduino com módulos em C, PubSubClient.
+- **Justificativa:** escolha do usuário pela familiaridade e velocidade. PlatformIO permite abrir tudo no VS Code e fixa versões de bibliotecas.
+- **Mitigação:** PubSubClient publica só QoS 0; por isso usamos **espMqttClient** (QoS 1, TLS, LWT). Código modular em `.h/.cpp`, `main.cpp` apenas compõe os módulos; watchdog via API `esp_task_wdt` do IDF exposta pelo core.
+- **Impactos:** código é C++ (estilo C sem hierarquias de classes); testes unitários via `pio test` no ambiente `native` quando aplicável.
+
+## D-005 — Backend Python + FastAPI, monólito modular
+- **Alternativas:** TypeScript (Fastify), Go.
+- **Justificativa:** escolha do usuário; FastAPI é legível, tipado (Pydantic), gera OpenAPI e tem bom ecossistema de IA.
+- **Impactos:** `aiomqtt`, SQLAlchemy 2 (async) + Alembic, `pytest`. Backend roda em contêiner Linux (o `aiomqtt` não funciona com o event loop padrão do Windows).
+
+## D-006 — PostgreSQL
+- **Alternativas:** Firestore, SQLite.
+- **Justificativa:** dados relacionais (eventos ↔ incidentes ↔ comandos) e estatísticas em SQL verificável, base para as funções do agente de IA.
+- **Impactos:** Docker local; hospedagem na GCP decidida na rodada de infraestrutura.
+
+## D-007 — Frontend React web responsivo
+- **Alternativas:** React + Capacitor, React Native (Expo), PWA.
+- **Justificativa:** escolha do usuário. Responsivo atende "acessível em PC e celular" (PDF, slide 39).
+- **Risco registrado:** o professor cita "desenvolvimento mobile e frameworks"; se cobrado, um PWA instalável resolve sem reescrita.
+- **Impactos:** sem push nativo; canais de notificação tendem a ser e-mail + mensageria (a decidir).
+
+## D-008 — Contrato MQTT v1 com QoS 1
+- **Resultado:** ver [`contracts/mqtt/README.md`](../../contracts/mqtt/README.md).
+- **Justificativa:** PDF slide 25 exige QoS 1, `event_id`, `cmd_id`, fila local e comandos com validade curta.
+
+## D-009 — GCP como nuvem; desenvolvimento local em Docker
+- **Alternativas:** Render (descartado: não expõe TCP para o broker MQTT e serviços gratuitos hibernam), plataformas IoT white-label (descartadas pelo usuário).
+- **Justificativa:** GCP não oferece broker MQTT gerenciado (Cloud IoT Core descontinuado em 2023; Pub/Sub não é MQTT), portanto o broker (Mosquitto) roda em VM. O mesmo `docker compose` do ambiente local pode ser levado a uma VM.
+- **Impactos:** topologia exata (VM única x VM + Cloud Run + Cloud SQL), custos e encerramento serão decididos na rodada de infraestrutura. Nada é provisionado sem autorização explícita.
+
+## D-010 — SDD antes do desenvolvimento paralelo
+- **Contexto:** a primeira tentativa misturou especificação e código no mesmo fluxo, sem pontos de revisão.
+- **Resultado:** pacote completo (requisitos, arquitetura, contratos, padrões, features, prompts) aprovado antes de dividir o trabalho. Features sem decisão ficam `DRAFT`.
+
+## D-011 — FT-001 em três frentes paralelas
+- **Alternativas:** desenvolvimento sequencial; divisão por camada sem contratos.
+- **Justificativa:** com os contratos MQTT e da API fixados, backend, firmware e painel evoluem de forma independente; o painel usa as fixtures da API enquanto o backend é concluído.
+- **Resultado:** WS-A (backend + simulador), WS-B (firmware), WS-C (painel).
+
+## D-012 — Worktrees e pull requests
+- **Alternativas:** uma única pasta trocando de branch; uma branch única compartilhada.
+- **Justificativa:** uma pasta só pode estar numa branch por vez; worktrees permitem frentes simultâneas sem interferência, compartilhando o mesmo histórico.
+- **Resultado:** pasta principal (dona do Docker e dos segredos locais) + uma worktree por frente paralela; integração ao `main` por pull request revisado. Detalhes em [GIT_WORKFLOW.md](../engineering/GIT_WORKFLOW.md).
+
+## D-013 — shadcn/ui + Tailwind CSS
+- **Alternativas:** Mantine, MUI.
+- **Justificativa:** visual moderno de dashboard, componentes dentro do projeto (personalizáveis), acessíveis, gráficos prontos para a FT-005.
+
+## D-014 — Tema escuro padrão + claro alternável
+- **Justificativa:** cores de estado se destacam na apresentação; modo claro para impressão do relatório.

@@ -1,0 +1,113 @@
+# Firmware ESP32 — arquitetura
+
+**Plataforma:** ESP32 WROOM-32 (D-002) · Arduino-ESP32 via PlatformIO (D-004) · espMqttClient (QoS 1, TLS, LWT) · ArduinoJson 7.
+**Padrões de código:** [FIRMWARE_STANDARDS.md](../engineering/FIRMWARE_STANDARDS.md) · **Pinagem:** [ESP32_PINOUT.md](../hardware/ESP32_PINOUT.md).
+
+## 1. Papel
+
+Gateway IoT. Recebe *retratos* da central, transforma em mensagens do
+[contrato MQTT v1](../../contracts/mqtt/README.md), entrega com confirmação e repassa comandos.
+**Não** implementa MEF, correlação de sensores, temporizações de alarme ou regras de detecção (regra R1 de `docs/engineering/ENGINEERING_GUIDELINES.md`).
+
+## 2. Estrutura
+
+```text
+firmware/esp32/
+├── platformio.ini        ambientes: debug (com Debug Source), release (sem), native (testes no PC)
+├── include/
+│   ├── app_config.h      TODAS as constantes: pinos, tempos, tamanhos, tópicos
+│   └── secrets.h         gerado por tools/dev_setup.py (fora do Git)
+├── src/main.cpp          composição: inicia módulos e tarefas; nada de lógica
+├── lib/                  um módulo por pasta (lib/<nome>/<nome>.h/.cpp)
+│   ├── domain/           tipos do domínio: ZoneState, CentralState, CentralReport + conversão p/ texto
+│   ├── report_diff/      compara dois retratos → lista de mudanças (puro)
+│   ├── codec/            JSON do contrato (puro)
+│   ├── outbox/           fila de saída com reenvio até PUBACK (puro)
+│   ├── event_source/     interface comum das origens (fila de retratos)
+│   ├── debug_source/     botões + console serial (só no build debug)
+│   ├── device_info/      boot_id (NVS), motivo do reset, versão, relógio SNTP
+│   ├── net/              Wi-Fi + sessão MQTT (espMqttClientSecure)
+│   ├── watchdog/         Task Watchdog (API esp_task_wdt)
+│   └── gateway/          tarefa principal: orquestra tudo acima
+└── test/                 testes Unity (ambiente native): domain, report_diff, codec, outbox
+```
+
+Módulos marcados como **puros** não usam Arduino nem FreeRTOS: compilam e são testados no PC
+(`pio test -e native`). Isso concentra a lógica testável longe do hardware.
+
+## 3. Separação da origem dos eventos
+
+```mermaid
+flowchart LR
+  DBG[debug_source<br/>botões + console] -->|CentralReport| Q[[report_queue<br/>FreeRTOS]]
+  FPGA[fpga_source<br/>FT-009: UART/GPIO] -.->|CentralReport| Q
+  Q --> GW[gateway]
+  GW --> DIFF[report_diff] --> CODEC[codec] --> OB[outbox] --> NET[net / MQTT]
+```
+
+- Contrato interno único: `CentralReport` (retrato completo: central, `degraded`, 4 zonas com
+  estado, `al`, `deg`, `fault`, sensores opcionais) + `origin` + `reason`.
+- Uma origem chama `event_source_publish(const SourceReport*)`; o gateway não sabe quem enviou.
+- A FT-009 adiciona `fpga_source` sem tocar `gateway`, `codec`, `outbox`, `net`, backend ou painel.
+- O build `release` não compila `debug_source` (RF-15): o símbolo `DEBUG_SOURCE` só existe no ambiente `debug`.
+
+## 4. Tarefas e concorrência
+
+| Tarefa | Prioridade | Função | Watchdog |
+|---|---|---|---|
+| `gateway` | 3 | Consome `report_queue`, gera eventos, serviço Wi-Fi/MQTT, esvazia outbox, `diag` periódico | Sim |
+| `debug_source` | 2 | Varre botões (10 ms, debounce 30 ms) e lê o console serial | Sim |
+| `loopTask` (Arduino) | — | Encerrada após o `setup()` | — |
+
+**Regra de concorrência:** apenas a tarefa `gateway` toca MQTT, outbox e retrato atual. As
+demais só se comunicam pela `report_queue`. Sem mutex, sem dados compartilhados.
+
+## 5. Fila de saída (outbox)
+
+- Capacidade fixa (`OUTBOX_CAPACITY`, padrão 32 × 512 bytes), sem `malloc` após o boot.
+- Mensagem `event`/`cmd_result` entra como *pendente*; ao publicar vira *em voo* com o
+  `packetId`; só sai da fila no PUBACK. Ao desconectar, *em voo* volta a *pendente* (reenvio).
+- Cheia: descarta a mais antiga e incrementa `outbox_dropped` (aparece no `diag`).
+- `state` não usa a fila: publica-se o retrato mais recente (retido) na reconexão e a cada mudança.
+- `diag` (QoS 0) só é enviado conectado.
+- Reenvios são seguros: o backend deduplica por `device_id:boot_id:seq`.
+
+## 6. Identidade, tempo e reinício
+
+- `boot_id`: contador na NVS incrementado a cada boot; `seq` reinicia em 1.
+- Relógio por SNTP; `ts = null` até sincronizar; `uptime_ms` sempre presente.
+- Motivo do reset (`esp_reset_reason`) publicado no `status` online e registrado em log.
+- Após reinício: publica `status` online, relê o retrato da origem (FT-009: pede estado ao
+  FPGA) e só então publica `state`. Comandos recebidos antes disso são recusados (FT-002).
+
+## 7. Conectividade
+
+- Wi-Fi e MQTT com espera progressiva: 1 s, 2 s, 4 s… até 30 s.
+- MQTT: TLS validando a CA (`MQTT_CA_CERT`), usuário = `device_id`, keepalive 15 s,
+  LWT `status{online:false}` retido, `clientId` = `device_id`.
+- Assinatura: `perimeter/v1/{device_id}/cmd` (FT-002).
+
+## 8. Watchdog (RF-13)
+
+- Task Watchdog com timeout `WDT_TIMEOUT_S` (padrão 10 s) e *panic* → reinício.
+- Cada tarefa inscrita alimenta o watchdog **só ao fim de uma iteração completa** (progresso verificado), nunca num laço de espera.
+- Comando de console `hang` (somente debug) trava a tarefa `gateway` de propósito para demonstrar o reset (rubrica: watchdog).
+
+## 9. Debug Source (FT-001)
+
+Mapeamento de botões e comandos de console: [FT-001](../../specs/features/FT-001-fluxo-vertical.md#debug-source-firmware).
+Princípio: cada gatilho injeta um retrato **pronto** (fixture). Nada é calculado a partir de regras do FPGA.
+
+## 10. Logging
+
+`ESP_LOGx(TAG, ...)` com `TAG` por módulo; formato `evento chave=valor` (ex.: `outbox push seq=12 depth=3`).
+Nível pelo `CORE_DEBUG_LEVEL` em `platformio.ini`. Console serial a 115200 baud.
+
+## 11. Pontos de modificação na arguição
+
+| Pedido provável | Onde alterar |
+|---|---|
+| Tempo de diag, backoff, watchdog, debounce | `include/app_config.h` |
+| Pino de um botão | `include/app_config.h` |
+| Novo comando de console | `lib/debug_source/` |
+| Novo campo no evento | contrato MQTT (coordenado) → `lib/codec/` |

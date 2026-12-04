@@ -1,0 +1,13 @@
+{
+  "schema": "perimeter.diag/1",
+  "device_id": "central-01",
+  "boot_id": 12,
+  "uptime_ms": 900000,
+  "ts": "2026-12-03T14:15:00.000Z",
+  "free_heap": 182344,
+  "min_free_heap": 170112,
+  "wifi_rssi": -58,
+  "outbox_depth": 0,
+  "outbox_dropped": 0,
+  "mqtt_reconnects": 1
+}

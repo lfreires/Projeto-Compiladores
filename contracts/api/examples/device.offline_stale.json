@@ -1,0 +1,23 @@
+{
+  "id": "central-01",
+  "online": false,
+  "stale": true,
+  "last_seen_at": "2026-12-03T16:40:03.000Z",
+  "online_changed_at": "2026-12-03T16:40:48.000Z",
+  "fw_version": "0.1.0",
+  "boot_id": 11,
+  "reset_reason": "TASK_WDT",
+  "central_state": "DESARMADA",
+  "degraded": false,
+  "state_origin": "debug",
+  "state_test": true,
+  "state_received_at": "2026-12-03T16:39:30.000Z",
+  "zones": [
+    { "zone": 1, "state": "MONITORA", "al": false, "deg": false, "fault": false, "sensor_a": null, "sensor_b": null, "updated_at": "2026-12-03T16:39:30.000Z" },
+    { "zone": 2, "state": "MONITORA", "al": false, "deg": false, "fault": false, "sensor_a": null, "sensor_b": null, "updated_at": "2026-12-03T16:39:30.000Z" },
+    { "zone": 3, "state": "MONITORA", "al": false, "deg": false, "fault": false, "sensor_a": null, "sensor_b": null, "updated_at": "2026-12-03T16:39:30.000Z" },
+    { "zone": 4, "state": "MONITORA", "al": false, "deg": false, "fault": false, "sensor_a": null, "sensor_b": null, "updated_at": "2026-12-03T16:39:30.000Z" }
+  ],
+  "open_incident": null,
+  "diag": null
+}

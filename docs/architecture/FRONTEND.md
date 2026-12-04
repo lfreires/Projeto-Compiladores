@@ -1,0 +1,95 @@
+# Frontend — arquitetura e design
+
+**Stack:** React + Vite + TypeScript (D-007) · Tailwind CSS v4 + shadcn/ui (D-013) · tema escuro
+padrão com alternância para claro (D-014) · TanStack Query · React Router · lucide-react ·
+date-fns (pt-BR) · tipos gerados do OpenAPI (`openapi-typescript`) · pnpm.
+**Contrato:** [API REST + SSE](../../contracts/api/README.md).
+
+## 1. Princípios de interface
+
+1. **Estado em primeiro lugar.** Em 2 segundos o usuário sabe: a central está armada? Há alarme? Os dados são atuais?
+2. **Cor nunca sozinha.** Todo estado tem ícone + texto + cor (acessibilidade e impressão).
+3. **Desatualizado é visível.** Sem dado recente, o cartão esmaece e mostra "desatualizado — há X".
+4. **Teste é inconfundível.** Tudo que vem de ensaio leva o selo `TESTE`.
+5. **Pendente ≠ confirmado** (FT-002). Um pedido aparece como pendente até a central responder.
+
+## 2. Telas
+
+| Rota | Tela | Feature |
+|---|---|---|
+| `/` | **Painel**: central, conexão, última atualização, incidente ativo, 4 zonas, eventos recentes | FT-001 |
+| `/historico` | **Histórico** de eventos com filtro "incluir testes" | FT-001 (lista), FT-005 (filtros) |
+| `/estatisticas` | Gráficos e indicadores | FT-005 |
+| `/assistente` | Agente de IA (texto e voz) | FT-007 |
+| `/diagnostico` | Saúde do gateway (`diag`, motivo do reset, fila) | FT-004 |
+| `/configuracoes` | Contatos e canais de alerta | FT-006 |
+| `/login` | Autenticação | FT-003 |
+
+Navegação: barra lateral no desktop (≥ 1024 px); barra superior com menu no celular.
+Itens de features ainda não implementadas não aparecem.
+
+## 3. Linguagem visual
+
+**Tons semânticos** (tokens CSS do tema, iguais nos modos claro e escuro):
+
+| Tom | Uso |
+|---|---|
+| `ok` (verde) | Zona em `VIGIA`; central `ARMADA`; online |
+| `alarm` (vermelho) | `CONFIRMA`, `AL_NORMAL`, `AL_DEG`; central `DISPARO`; incidente aberto |
+| `warning` (âmbar) | Degradado, `ATRASO`, desatualizado |
+| `neutral` (azul acinzentado) | `MONITORA`, `DESARMADA` |
+| `muted` (cinza) | `ISOLADA`, offline, sem dados |
+| `test` (violeta) | Selo `TESTE` |
+
+**Rótulos de estado** (fonte única: `src/lib/domain.ts`):
+
+| Valor | Rótulo | Tom | Ícone (lucide) |
+|---|---|---|---|
+| `VIGIA` | Vigiando | ok | `ShieldCheck` |
+| `MONITORA` | Monitorando | neutral | `Eye` |
+| `ISOLADA` | Isolada — cobertura reduzida | muted | `ShieldOff` |
+| `CONFIRMA` | Alarme — aguardando confirmação | alarm | `ShieldAlert` (pulsando) |
+| `AL_NORMAL` | Alarme confirmado | alarm | `Siren` |
+| `AL_DEG` | Alarme degradado | alarm + selo warning | `TriangleAlert` |
+| `DESARMADA` | Desarmada | neutral | `Unlock` |
+| `ARMADA` | Armada | ok | `Lock` |
+| `ATRASO` | Atraso em contagem | warning | `Timer` |
+| `DISPARO` | Disparo | alarm | `BellRing` |
+
+Zonas exibem nome e sensores (`src/lib/zones.ts`): Z1 Presença + Óptico; Z2 Porta (reed) +
+Ultrassom; Z3 Vibração + Pressão; Z4 Som + Toque.
+
+Animação apenas para alarme ativo e respeitando `prefers-reduced-motion`. Tipografia e espaçamento
+padrão do shadcn/ui; números e horários com `tabular-nums`.
+
+## 4. Organização do código
+
+```text
+frontend/src/
+├── main.tsx, app/            providers (Query, tema), router, AppShell (layout + navegação)
+├── api/
+│   ├── schema.d.ts           GERADO de contracts/api/openapi.json (não editar)
+│   ├── client.ts             fetch tipado + tratamento de erro
+│   ├── queries.ts            hooks TanStack Query (useDevices, useDevice, useEvents, …)
+│   └── live.ts               SSE /api/stream → invalida queries; estado da conexão
+├── features/
+│   ├── dashboard/            CentralCard, ConnectionStatus, IncidentBanner, ZoneGrid, ZoneCard
+│   └── history/              EventTable, EventRow
+├── components/
+│   ├── ui/                   componentes shadcn (gerados pela CLI)
+│   └── StatusBadge, TestBadge, RelativeTime, ThemeToggle, EmptyState, ErrorState
+└── lib/                      domain.ts (rótulos/tons), zones.ts, format.ts (datas pt-BR)
+```
+
+Regras:
+- Componentes de tela não chamam `fetch`: usam hooks de `api/queries.ts`.
+- Rótulos, tons e ícones de estado vêm só de `lib/domain.ts` (ponto único de modificação na arguição).
+- Toda consulta trata três estados: carregando (skeleton), erro (mensagem + tentar de novo) e vazio.
+- Desenvolvimento: proxy do Vite `/api → http://localhost:8000`. Sem backend, usar os exemplos de
+  `contracts/api/examples/` como fixtures.
+
+## 5. Responsividade e acessibilidade
+
+- Validado em 375 px (celular) e 1440 px (desktop); grade de zonas 1 → 2 → 4 colunas.
+- Contraste AA nos dois temas; navegação por teclado; foco visível.
+- Banner de incidente com `aria-live="assertive"`; mudanças de zona com `aria-live="polite"`.

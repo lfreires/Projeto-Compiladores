@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/projeto-newton/contracts/mqtt-v1.schema.json",
+  "title": "Contrato MQTT v1 — sistema perimetrico",
+  "description": "Definicoes de todas as mensagens MQTT v1. Use '#/$defs/<mensagem>' para validar.",
+  "$defs": {
+    "device_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{2,31}$" },
+    "uint32": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "nullable_timestamp": { "anyOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }] },
+    "zone_id": { "type": "integer", "minimum": 1, "maximum": 4 },
+    "zone_state": { "enum": ["ISOLADA", "MONITORA", "VIGIA", "CONFIRMA", "AL_NORMAL", "AL_DEG"] },
+    "central_state": { "enum": ["DESARMADA", "ARMADA", "ATRASO", "DISPARO"] },
+    "origin": { "enum": ["debug", "fpga"] },
+    "sensors": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "a": { "type": ["boolean", "null"] },
+        "b": { "type": ["boolean", "null"] }
+      }
+    },
+    "envelope": {
+      "type": "object",
+      "required": ["device_id", "boot_id", "seq", "ts", "uptime_ms", "origin", "test"],
+      "properties": {
+        "device_id": { "$ref": "#/$defs/device_id" },
+        "boot_id": { "$ref": "#/$defs/uint32" },
+        "seq": { "$ref": "#/$defs/uint32", "minimum": 1 },
+        "ts": { "$ref": "#/$defs/nullable_timestamp" },
+        "uptime_ms": { "type": "integer", "minimum": 0 },
+        "origin": { "$ref": "#/$defs/origin" },
+        "test": { "type": "boolean" }
+      }
+    },
+
+    "event": {
+      "allOf": [{ "$ref": "#/$defs/envelope" }],
+      "type": "object",
+      "required": ["schema", "type", "central_state", "degraded"],
+      "properties": {
+        "schema": { "const": "perimeter.event/1" },
+        "device_id": true, "boot_id": true, "seq": true, "ts": true, "uptime_ms": true, "origin": true, "test": true,
+        "type": { "enum": ["zone_state_changed", "central_state_changed", "fault"] },
+        "zone": { "$ref": "#/$defs/zone_id" },
+        "zone_state": { "$ref": "#/$defs/zone_state" },
+        "central_state": { "$ref": "#/$defs/central_state" },
+        "degraded": { "type": "boolean" },
+        "fault_code": { "type": "string", "pattern": "^[a-z0-9_]{1,32}$" },
+        "fault_active": { "type": "boolean" },
+        "reason": { "type": "string", "maxLength": 64 },
+        "sensors": { "$ref": "#/$defs/sensors" }
+      },
+      "additionalProperties": false,
+      "if": { "properties": { "type": { "const": "zone_state_changed" } } },
+      "then": { "required": ["zone", "zone_state"] },
+      "else": {
+        "if": { "properties": { "type": { "const": "fault" } } },
+        "then": { "required": ["fault_code", "fault_active"] }
+      }
+    },
+
+    "zone_snapshot": {
+      "type": "object",
+      "required": ["zone", "state", "al", "deg", "fault"],
+      "additionalProperties": false,
+      "properties": {
+        "zone": { "$ref": "#/$defs/zone_id" },
+        "state": { "$ref": "#/$defs/zone_state" },
+        "al": { "type": "boolean" },
+        "deg": { "type": "boolean" },
+        "fault": { "type": "boolean" },
+        "sensors": { "$ref": "#/$defs/sensors" }
+      }
+    },
+
+    "state": {
+      "allOf": [{ "$ref": "#/$defs/envelope" }],
+      "type": "object",
+      "required": ["schema", "central_state", "degraded", "zones"],
+      "properties": {
+        "schema": { "const": "perimeter.state/1" },
+        "device_id": true, "boot_id": true, "seq": true, "ts": true, "uptime_ms": true, "origin": true, "test": true,
+        "central_state": { "$ref": "#/$defs/central_state" },
+        "degraded": { "type": "boolean" },
+        "zones": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": { "$ref": "#/$defs/zone_snapshot" }
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "status": {
+      "type": "object",
+      "required": ["schema", "device_id", "online", "boot_id"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": { "const": "perimeter.status/1" },
+        "device_id": { "$ref": "#/$defs/device_id" },
+        "online": { "type": "boolean" },
+        "boot_id": { "$ref": "#/$defs/uint32" },
+        "fw_version": { "type": "string", "maxLength": 32 },
+        "reset_reason": { "type": "string", "maxLength": 32 },
+        "ts": { "$ref": "#/$defs/nullable_timestamp" }
+      }
+    },
+
+    "diag": {
+      "type": "object",
+      "required": ["schema", "device_id", "boot_id", "uptime_ms", "ts", "free_heap", "min_free_heap", "wifi_rssi", "outbox_depth", "outbox_dropped", "mqtt_reconnects"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": { "const": "perimeter.diag/1" },
+        "device_id": { "$ref": "#/$defs/device_id" },
+        "boot_id": { "$ref": "#/$defs/uint32" },
+        "uptime_ms": { "type": "integer", "minimum": 0 },
+        "ts": { "$ref": "#/$defs/nullable_timestamp" },
+        "free_heap": { "type": "integer", "minimum": 0 },
+        "min_free_heap": { "type": "integer", "minimum": 0 },
+        "wifi_rssi": { "type": "integer", "minimum": -127, "maximum": 0 },
+        "outbox_depth": { "type": "integer", "minimum": 0 },
+        "outbox_dropped": { "type": "integer", "minimum": 0 },
+        "mqtt_reconnects": { "type": "integer", "minimum": 0 }
+      }
+    },
+
+    "cmd": {
+      "type": "object",
+      "required": ["schema", "cmd_id", "type", "issued_at", "expires_at", "requested_by"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": { "const": "perimeter.cmd/1" },
+        "cmd_id": { "type": "string", "format": "uuid" },
+        "type": { "enum": ["ARM", "DISARM"] },
+        "issued_at": { "$ref": "#/$defs/timestamp" },
+        "expires_at": { "$ref": "#/$defs/timestamp" },
+        "requested_by": { "type": "string", "maxLength": 64 }
+      }
+    },
+
+    "cmd_result": {
+      "allOf": [{ "$ref": "#/$defs/envelope" }],
+      "type": "object",
+      "required": ["schema", "cmd_id", "stage", "outcome"],
+      "properties": {
+        "schema": { "const": "perimeter.cmd_result/1" },
+        "device_id": true, "boot_id": true, "seq": true, "ts": true, "uptime_ms": true, "origin": true, "test": true,
+        "cmd_id": { "type": "string", "format": "uuid" },
+        "stage": { "enum": ["RECEIVED", "COMPLETED"] },
+        "outcome": { "enum": ["FORWARDED", "EXPIRED", "DUPLICATE", "INVALID", "CONFIRMED", "REFUSED", "NO_RESPONSE"] },
+        "central_state": { "$ref": "#/$defs/central_state" },
+        "reason": { "type": "string", "maxLength": 64 }
+      },
+      "additionalProperties": false,
+      "if": { "properties": { "stage": { "const": "RECEIVED" } } },
+      "then": { "properties": { "outcome": { "enum": ["FORWARDED", "EXPIRED", "DUPLICATE", "INVALID"] } } },
+      "else": { "properties": { "outcome": { "enum": ["CONFIRMED", "REFUSED", "NO_RESPONSE"] } } }
+    }
+  }
+}

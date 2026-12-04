@@ -1,0 +1,14 @@
+{
+  "schema": "perimeter.event/1",
+  "device_id": "central-01",
+  "boot_id": 12,
+  "seq": 346,
+  "ts": null,
+  "uptime_ms": 801200,
+  "origin": "debug",
+  "test": true,
+  "type": "central_state_changed",
+  "central_state": "DESARMADA",
+  "degraded": false,
+  "reason": "debug_console"
+}

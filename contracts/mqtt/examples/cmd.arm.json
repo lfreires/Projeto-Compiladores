@@ -1,0 +1,8 @@
+{
+  "schema": "perimeter.cmd/1",
+  "cmd_id": "6f1c2b9e-3d4a-4b8e-9a51-2c7d8e9f0a12",
+  "type": "ARM",
+  "issued_at": "2026-12-03T14:20:00.000Z",
+  "expires_at": "2026-12-03T14:20:15.000Z",
+  "requested_by": "user:1"
+}

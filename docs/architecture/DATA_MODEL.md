@@ -1,0 +1,78 @@
+# Modelo de dados
+
+Fonte de verdade: modelos SQLAlchemy em `backend/app/modules/*/models.py` e migrações Alembic em
+`backend/migrations/versions/`. Este documento explica o porquê.
+
+```mermaid
+erDiagram
+  devices ||--o{ zone_status : "4 zonas"
+  devices ||--o{ events : registra
+  devices ||--o{ incidents : sofre
+  incidents ||--o{ events : agrupa
+  incidents ||--o{ notifications : gera
+
+  devices {
+    string id PK "device_id do contrato"
+    bool online
+    timestamptz last_seen_at "base do frescor"
+    int boot_id
+    string central_state "último retrato"
+    bool degraded
+    int state_boot_id "ordem do retrato"
+    int state_seq
+    jsonb last_diag
+  }
+  zone_status {
+    string device_id PK
+    smallint zone PK "1..4"
+    string state
+    bool al
+    bool deg
+    bool fault
+  }
+  events {
+    bigint id PK
+    string event_uid UK "device:boot:seq"
+    string type
+    smallint zone
+    string zone_state
+    string origin "debug | fpga | backend"
+    bool test
+    timestamptz device_ts "relógio da ESP32"
+    timestamptz received_at "relógio do backend"
+    int incident_id FK
+    jsonb payload "mensagem original"
+  }
+  incidents {
+    int id PK
+    string status "OPEN | CLOSED"
+    smallint_array zones
+    bool confirmed
+    bool degraded
+    bool test
+  }
+  notifications {
+    int id PK
+    int incident_id FK
+    string kind "opened | zone_added"
+    smallint zone
+    string channel
+    string status "pending | sent | failed"
+  }
+```
+
+## Decisões
+
+| Tema | Decisão | Motivo |
+|---|---|---|
+| Deduplicação | `events.event_uid` único | QoS 1 entrega "pelo menos uma vez" |
+| Dois horários | `device_ts` e `received_at` | RF-21; relógio da ESP32 pode estar ausente (`null`) |
+| Estado atual | Colunas em `devices` + `zone_status` | Leitura rápida do painel sem varrer eventos |
+| Histórico | `events` imutável com `payload` original | Auditoria e reprocessamento |
+| Disparos | Contagem de `incidents` | RF-22: confirmação não conta novo disparo |
+| Testes | `test` em `events` e `incidents` | RF-24: excluir de estatísticas |
+| Antirrepetição | Única `(incident_id, kind, zone, channel)` | RF-30 |
+
+Tabelas futuras: `commands` (FT-002), `users`/`audit_log` (FT-003), `contacts` (FT-006).
+
+Migrações: toda alteração de modelo vem com migração Alembic (`uv run alembic revision --autogenerate`) revisada à mão.

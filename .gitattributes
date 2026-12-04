@@ -1,0 +1,6 @@
+# Finais de linha LF em todo o repositório (configs lidas por contêineres Linux, firmware e CI).
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary
+*.pdf binary

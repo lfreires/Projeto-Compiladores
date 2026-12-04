@@ -1,0 +1,13 @@
+{
+  "schema": "perimeter.cmd_result/1",
+  "device_id": "central-01",
+  "boot_id": 12,
+  "seq": 360,
+  "ts": "2026-12-03T14:20:00.210Z",
+  "uptime_ms": 1634000,
+  "origin": "debug",
+  "test": true,
+  "cmd_id": "6f1c2b9e-3d4a-4b8e-9a51-2c7d8e9f0a12",
+  "stage": "RECEIVED",
+  "outcome": "FORWARDED"
+}

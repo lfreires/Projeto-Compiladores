@@ -1,0 +1,17 @@
+# Controle de acesso por tópico (contrato MQTT v1, seção 6).
+# Padrões valem para todos os usuários; %u = username = device_id.
+pattern write perimeter/v1/%u/event
+pattern write perimeter/v1/%u/state
+pattern write perimeter/v1/%u/status
+pattern write perimeter/v1/%u/cmd_result
+pattern write perimeter/v1/%u/diag
+pattern read perimeter/v1/%u/cmd
+
+# Backend: lê tudo que os dispositivos publicam e só escreve comandos.
+user backend
+topic read perimeter/v1/+/event
+topic read perimeter/v1/+/state
+topic read perimeter/v1/+/status
+topic read perimeter/v1/+/cmd_result
+topic read perimeter/v1/+/diag
+topic write perimeter/v1/+/cmd

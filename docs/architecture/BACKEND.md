@@ -1,0 +1,73 @@
+# Backend — arquitetura
+
+**Stack:** Python 3.13 · FastAPI · Pydantic 2 · SQLAlchemy 2 (async) + Alembic · aiomqtt · sse-starlette · aiosmtplib · uv (D-005, D-006).
+**Contratos:** consome [MQTT v1](../../contracts/mqtt/README.md); expõe a [API](../../contracts/api/README.md).
+
+## 1. Módulos (monólito modular)
+
+```text
+backend/app/
+├── main.py                  composição: routers, consumidor MQTT, /api/health, /api/stream
+├── core/                    config (variáveis de ambiente), db (engine/sessão), bus (avisos SSE)
+├── contracts/mqtt_v1.py     modelos Pydantic espelhando o JSON Schema
+└── modules/
+    ├── ingest/              consumidor MQTT + handlers por tipo de mensagem
+    ├── devices/             estado conhecido da central e das zonas + frescor; API
+    ├── events/              histórico imutável; API
+    ├── incidents/           regras puras (rules.py) + aplicação (service.py); API
+    └── notifications/       montagem e envio do alerta, registro único por alerta
+```
+
+Regra de dependência: `ingest` orquestra os demais; `devices`, `events`, `incidents` e
+`notifications` não se importam entre si, exceto modelos de leitura para a API.
+Módulos futuros: `commands` (FT-002), `auth` (FT-003), `stats` (FT-005), `assistant` (FT-007).
+
+## 2. Ingestão
+
+- Um único consumidor MQTT (`MqttListener`), reconexão com espera progressiva até 30 s.
+- Para cada mensagem: valida com o modelo do contrato → confere `device_id` do payload com o do
+  tópico → abre **uma transação** → handler. Mensagem inválida é descartada, registrada em log e
+  contada em `/api/health` (`rejected_messages`); nunca derruba o consumidor.
+- Processamento sequencial: não há corrida entre handlers.
+
+| Mensagem | Efeito |
+|---|---|
+| `event` | Insere com `event_uid` único (repetido → ignorado); aplica regras de incidente; dispara alerta se for novo disparo ou nova zona |
+| `state` | Substitui o retrato só se `(boot_id, seq)` for mais novo; atualiza as 4 zonas |
+| `status` | Online/offline; ignora LWT de boot anterior; registra `device_online`/`device_offline` no histórico |
+| `diag` | Guarda o último diagnóstico |
+
+Todas atualizam `last_seen_at`.
+
+## 3. Incidentes
+
+Regras em `modules/incidents/rules.py` (puras e testadas) — tabela em
+[FT-001](../../specs/features/FT-001-fluxo-vertical.md#regras-do-backend). Um incidente = um disparo.
+
+## 4. Frescor (RF-25)
+
+`stale = !online || agora - last_seen_at > STALE_AFTER_S` (75 s = 2,5 × período do `diag`).
+Calculado na leitura, não armazenado.
+
+## 5. Notificações
+
+- Disparadas fora da transação de ingestão (falha de SMTP não afeta o registro do evento).
+- Restrição única `(incident_id, kind, zone, channel)` impede duplicidade (RF-30).
+- Status `pending → sent | failed`, com erro registrado.
+- Conteúdo: [`notifications/email.py`](../../backend/app/modules/notifications/email.py) (RF-29).
+
+## 6. Tempo real
+
+`GET /api/stream` (Server-Sent Events) envia apenas avisos (`event`, `state`, `status`, `diag`)
+com `device_id`; o painel rebusca pela API. Perder um aviso só atrasa a atualização.
+
+## 7. Configuração
+
+Somente variáveis de ambiente (`app/core/config.py`). Nenhum valor sensível em arquivo versionado.
+
+## 8. Problemas conhecidos
+
+| ID | Descrição | Tratamento |
+|---|---|---|
+| KI-01 | Python 3.13 rejeita o certificado de desenvolvimento do broker ("Missing Authority Key Identifier"): o backend não conecta ao Mosquitto. | FT-001 WS-A: incluir `SubjectKeyIdentifier` e `AuthorityKeyIdentifier` em `tools/dev_setup.py` e regenerar com `--force-certs`. |
+| KI-02 | O backend precisa rodar em contêiner Linux: `aiomqtt` não funciona com o event loop padrão do Windows. | Documentado; `docker compose` é o caminho oficial. |
