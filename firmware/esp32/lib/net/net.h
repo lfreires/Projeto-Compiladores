@@ -12,6 +12,7 @@ struct NetCallbacks {
   void (*on_connected)();     // sessão MQTT estabelecida
   void (*on_disconnected)();  // sessão MQTT perdida
   void (*on_ack)(uint16_t packet_id);  // PUBACK recebido
+  void (*on_command)(const char* payload, size_t length);  // mensagem no tópico cmd
 };
 
 // `will_payload` é o LWT (status offline) que o broker publica se a conexão cair.

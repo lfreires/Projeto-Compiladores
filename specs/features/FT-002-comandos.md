@@ -37,7 +37,7 @@ O `cmd_id` (UUID) é gerado pelo painel, o que torna o POST idempotente. `cmd` n
 | Frente | Branch | Arquivos/módulos (exclusivos) | Status |
 |---|---|---|---|
 | WS-A Backend + simulador | `ft-002/ws-a-backend` | `backend/**` (módulo `commands`), `tools/simulate_device.py`, `contracts/api/**` | IN_REVIEW |
-| WS-B Firmware | `ft-002/ws-b-firmware` | `firmware/esp32/**` | READY |
+| WS-B Firmware | `ft-002/ws-b-firmware` | `firmware/esp32/**` | IN_PROGRESS |
 | WS-C Painel | `ft-002/ws-c-frontend` | `frontend/**` | READY |
 
 - **WS-A:** tabela `commands`; `POST /api/devices/{id}/commands`, `GET /api/devices/{id}/commands`,
@@ -73,3 +73,6 @@ O `cmd_id` (UUID) é gerado pelo painel, o que torna o POST idempotente. `cmd` n
 | 2026-12-04 | WS-A | Sem gateway conectado | CA-5: `PENDING` → `NO_RESPONSE` (`gateway_silent`) após 15 s |
 | 2026-12-04 | WS-A | Assinante novo no tópico `cmd` após vários comandos | CA-11: nenhuma mensagem retida |
 | 2026-12-04 | WS-A | `openapi.json` regenerado (v0.2.0) | Endpoints, respostas 200/201/404/409/422/503 e campos de `CommandOut` iguais ao README do contrato; **o painel precisa rodar `pnpm gen:api` na WS-C** |
+| 2026-12-04 | WS-B | `pio run -e debug -e release` | Compilam sem avisos do projeto; debug RAM 20,1% / flash 77,1% |
+| 2026-12-04 | WS-B | `tools/test_firmware_native.ps1` | 34 testes Unity: guarda de comandos (validade, repetido, sem relógio, histórico limitado), ISO-8601, decodificação do `cmd` do contrato, `cmd_result` |
+| 2026-12-04 | WS-B | `pio check -e debug` | Sem defeitos |

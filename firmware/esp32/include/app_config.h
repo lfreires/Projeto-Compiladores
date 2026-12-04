@@ -16,6 +16,8 @@
 #define TOPIC_STATE TOPIC_ROOT "/state"
 #define TOPIC_STATUS TOPIC_ROOT "/status"
 #define TOPIC_DIAG TOPIC_ROOT "/diag"
+#define TOPIC_CMD TOPIC_ROOT "/cmd"
+#define TOPIC_CMD_RESULT TOPIC_ROOT "/cmd_result"
 
 // --- Pinos ----------------------------------------------------------------------------------
 constexpr uint8_t PIN_STATUS_LED = 2;
@@ -38,10 +40,13 @@ constexpr uint32_t TLS_HANDSHAKE_TIMEOUT_S = 6;  // handshake medido na placa: ~
 constexpr uint32_t WDT_TIMEOUT_S = 15;
 static_assert(WDT_TIMEOUT_S > TCP_CONNECT_TIMEOUT_S + TLS_HANDSHAKE_TIMEOUT_S + 3,
               "o watchdog dispararia durante uma tentativa normal de conexão");
+constexpr uint32_t CENTRAL_RESPONSE_TIMEOUT_MS = 3000;  // sem resposta da central: NO_RESPONSE
 constexpr uint32_t LED_BLINK_PERIOD_MS = 500;   // piscando = sem conexão com o broker
 
 // --- Tamanhos -------------------------------------------------------------------------------
 constexpr uint8_t REPORT_QUEUE_LENGTH = 16;
+constexpr uint8_t COMMAND_QUEUE_LENGTH = 4;   // gateway -> central e central -> gateway
+constexpr uint8_t MAX_PENDING_COMMANDS = 4;   // aguardando resposta da central
 constexpr uint32_t STATE_PAYLOAD_MAX_BYTES = 768;
 constexpr uint32_t SMALL_PAYLOAD_MAX_BYTES = 384;  // status, diag, event
 constexpr size_t OUTBOX_FLUSH_BATCH = 4;           // publicações da fila por iteração

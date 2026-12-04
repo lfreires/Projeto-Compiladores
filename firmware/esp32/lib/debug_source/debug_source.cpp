@@ -37,6 +37,10 @@ size_t line_length = 0;
 bool publish_pending = false;
 char pending_reason[REASON_MAX_LEN];
 
+// Como a central simulada responde a comandos (D-017). Padrão: aceitar.
+enum class ReplyMode : uint8_t { Accept, Refuse, Silent };
+ReplyMode reply_mode = ReplyMode::Accept;
+
 // Flags coerentes com o estado, só para o retrato ficar legível no painel. Não é regra de MEF:
 // a central real informará os próprios valores.
 ZoneReport fixture_zone(ZoneState state) {
@@ -87,8 +91,22 @@ void print_help() {
       "  arm                    central ARMADA, zonas VIGIA\n"
       "  disarm                 central DESARMADA, zonas MONITORA\n"
       "  degraded on|off        sinal MODO_DEGRADADO\n"
+      "  reply accept|refuse|silent  resposta da central simulada aos comandos\n"
       "  hang                   trava a tarefa gateway (teste do watchdog)\n"
       "  status | help");
+}
+
+bool parse_reply_mode(const char* text, ReplyMode* mode) {
+  if (strcmp(text, "accept") == 0) {
+    *mode = ReplyMode::Accept;
+  } else if (strcmp(text, "refuse") == 0) {
+    *mode = ReplyMode::Refuse;
+  } else if (strcmp(text, "silent") == 0) {
+    *mode = ReplyMode::Silent;
+  } else {
+    return false;
+  }
+  return true;
 }
 
 bool parse_zone(const char* text, uint8_t* zone) {
@@ -132,6 +150,8 @@ void execute(char* text) {
              (strcmp(arg1, "on") == 0 || strcmp(arg1, "off") == 0)) {
     report.degraded = strcmp(arg1, "on") == 0;
     publish("debug_console");
+  } else if (strcmp(cmd, "reply") == 0 && arg1 && parse_reply_mode(arg1, &reply_mode)) {
+    Serial.printf("central respondera: %s\n", arg1);
   } else if (strcmp(cmd, "hang") == 0) {
     gateway_request_hang();
   } else if (strcmp(cmd, "status") == 0) {
@@ -177,12 +197,43 @@ void poll_buttons(uint32_t now) {
   }
 }
 
+// Resposta simulada a um comando repassado pelo gateway. Aceitar aplica o MESMO retrato pronto
+// dos comandos arm/disarm do console; nenhuma regra de autorização da central é reproduzida.
+void answer_command(const CommandRequest& request) {
+  ESP_LOGI(TAG, "command %s cmd=%.8s", command_type_name(request.type), request.cmd_id);
+  if (reply_mode == ReplyMode::Silent) return;  // o gateway responderá NO_RESPONSE no prazo
+
+  CommandResult result{};
+  strncpy(result.cmd_id, request.cmd_id, CMD_ID_LEN);
+  if (reply_mode == ReplyMode::Accept) {
+    const bool arm = request.type == CommandType::Arm;
+    report.central = arm ? CentralState::Armada : CentralState::Desarmada;
+    set_all_zones(arm ? ZoneState::Vigia : ZoneState::Monitora);
+    publish("debug_command");  // o novo retrato segue antes do resultado
+    result.outcome = CommandOutcome::Confirmed;
+  } else {
+    result.outcome = CommandOutcome::Refused;
+    strncpy(result.reason, "debug_refused", REASON_MAX_LEN - 1);
+  }
+  result.has_central_state = true;
+  result.central = report.central;
+  if (!event_source_publish_result(result, PUBLISH_WAIT)) {
+    ESP_LOGW(TAG, "result refused by queue cmd=%.8s", request.cmd_id);
+  }
+}
+
+void poll_commands() {
+  CommandRequest request;
+  while (event_source_receive_command(&request, 0)) answer_command(request);
+}
+
 void debug_task(void*) {
   watchdog_subscribe_current_task();
   for (;;) {
     poll_buttons(millis());
     poll_console();
     retry_pending_publish();
+    poll_commands();
     watchdog_feed();
     vTaskDelay(pdMS_TO_TICKS(BUTTON_SCAN_PERIOD_MS));
   }

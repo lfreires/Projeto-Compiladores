@@ -23,7 +23,8 @@ firmware/esp32/
 │   ├── report_diff/      compara dois retratos → lista de mudanças (puro)
 │   ├── codec/            JSON do contrato (puro)
 │   ├── event_outbox/     fila de saída com reenvio até PUBACK (puro)
-│   ├── event_source/     interface comum das origens (fila de retratos)
+│   ├── event_source/     interface comum das origens (retratos e, no sentido contrário, comandos)
+│   ├── command_guard/    validação de comandos: repetido, relógio, validade (puro)
 │   ├── debug_source/     botões + console serial (só no build debug)
 │   ├── device_info/      boot_id (NVS), motivo do reset, versão, relógio SNTP
 │   ├── net/              Wi-Fi + sessão MQTT (espMqttClientSecure)
@@ -98,6 +99,21 @@ demais só se comunicam pela `report_queue`. Sem mutex, sem dados compartilhados
 - MQTT: TLS validando a CA (`MQTT_CA_CERT`), usuário = `device_id`, keepalive 15 s,
   LWT `status{online:false}` retido, `clientId` = `device_id`.
 - Assinatura: `perimeter/v1/{device_id}/cmd` (FT-002).
+
+## 7.1 Comandos (FT-002)
+
+1. `net` assina `perimeter/v1/{device_id}/cmd` a cada sessão e entrega a mensagem à tarefa `gateway`.
+2. `codec_decode_command` lê o contrato; `command_guard_check` decide o estágio RECEIVED:
+   repetido → `DUPLICATE`; sem relógio → `INVALID` (`clock_not_synced`, D-016); vencido →
+   `EXPIRED`; caso contrário → `FORWARDED`. O resultado vai pela outbox (`cmd_result`).
+3. Comando `FORWARDED` segue para a origem pela `event_source`; a resposta da central volta pelo
+   mesmo módulo e é publicada como estágio COMPLETED. Sem resposta em 3 s
+   (`CENTRAL_RESPONSE_TIMEOUT_MS`) → `NO_RESPONSE` (`central_silent`).
+4. Debug Source: `reply accept|refuse|silent` (D-017). Aceitar aplica o mesmo retrato pronto de
+   `arm`/`disarm` e publica o retrato antes do resultado.
+
+Após um reinício, o histórico de `cmd_id` começa vazio; comandos antigos não voltam porque o broker
+não guarda comandos (sessão limpa, `cmd` nunca retido) e qualquer reenvio tardio já está vencido.
 
 ## 8. Watchdog (RF-13)
 

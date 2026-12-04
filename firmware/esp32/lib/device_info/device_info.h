@@ -22,3 +22,6 @@ void clock_start();
 
 // Escreve o horário atual em ISO-8601 UTC. Devolve false se o relógio ainda não sincronizou.
 bool clock_now_iso(char out[ISO_TIMESTAMP_BYTES]);
+
+// Horário atual em ms desde a época (UTC). Devolve false se o relógio ainda não sincronizou.
+bool clock_now_epoch_ms(int64_t* out_ms);

@@ -2,9 +2,11 @@
 
 #include <Arduino.h>
 #include <esp_log.h>
+#include <string.h>
 
 #include "app_config.h"
 #include "codec.h"
+#include "command_guard.h"
 #include "device_info.h"
 #include "event_source.h"
 #include "net.h"
@@ -23,6 +25,14 @@ bool announce_online = false;  // sessão nova: publicar status online e retrato
 uint32_t seq = 0;
 uint32_t last_diag_ms = 0;
 volatile bool hang_requested = false;
+
+// Comandos repassados à central aguardando resposta (FT-002).
+struct PendingCommand {
+  bool used;
+  char cmd_id[CMD_ID_LEN + 1];
+  uint32_t deadline_ms;
+};
+PendingCommand pending[MAX_PENDING_COMMANDS];
 
 // O LWT precisa existir enquanto o cliente MQTT existir.
 char will_payload[SMALL_PAYLOAD_MAX_BYTES];
@@ -53,6 +63,94 @@ void queue_event(const Change& change) {
   }
   ESP_LOGI(TAG, "event queued seq=%lu zone=%u depth=%u", static_cast<unsigned long>(meta.seq),
            change.zone, static_cast<unsigned>(event_outbox_depth()));
+}
+
+CommandResult make_result(const char* cmd_id, CommandOutcome outcome, const char* reason) {
+  CommandResult result{};
+  strncpy(result.cmd_id, cmd_id, CMD_ID_LEN);
+  result.outcome = outcome;
+  if (reason != nullptr) strncpy(result.reason, reason, REASON_MAX_LEN - 1);
+  return result;
+}
+
+// cmd_result vai pela outbox: entrega confirmada como os eventos.
+void queue_cmd_result(const CommandResult& result) {
+  char ts[ISO_TIMESTAMP_BYTES];
+  char payload[SMALL_PAYLOAD_MAX_BYTES];
+  const MessageMeta meta = next_meta(ts);
+  const size_t length = codec_encode_cmd_result(meta, result, payload, sizeof(payload));
+  if (length == 0 || !event_outbox_push(TOPIC_CMD_RESULT, payload, length)) {
+    ESP_LOGE(TAG, "cmd_result dropped cmd=%s", result.cmd_id);
+    return;
+  }
+  ESP_LOGI(TAG, "cmd_result cmd=%.8s %s/%s", result.cmd_id,
+           command_stage_name(command_outcome_stage(result.outcome)),
+           command_outcome_name(result.outcome));
+}
+
+void remember_pending(const char* cmd_id, uint32_t now) {
+  for (PendingCommand& slot : pending) {
+    if (!slot.used) {
+      slot.used = true;
+      strncpy(slot.cmd_id, cmd_id, CMD_ID_LEN);
+      slot.cmd_id[CMD_ID_LEN] = '\0';
+      slot.deadline_ms = now + CENTRAL_RESPONSE_TIMEOUT_MS;
+      return;
+    }
+  }
+  ESP_LOGW(TAG, "pending commands full cmd=%.8s", cmd_id);  // cairá no NO_RESPONSE da API
+}
+
+bool take_pending(const char* cmd_id) {
+  for (PendingCommand& slot : pending) {
+    if (slot.used && strcmp(slot.cmd_id, cmd_id) == 0) {
+      slot.used = false;
+      return true;
+    }
+  }
+  return false;
+}
+
+// Chamado dentro de net_service(), portanto na própria tarefa gateway.
+void on_command(const char* payload, size_t length) {
+  DecodedCommand command;
+  if (codec_decode_command(payload, length, &command) != DecodeStatus::Ok) {
+    if (command.cmd_id[0] != '\0') {
+      queue_cmd_result(make_result(command.cmd_id, CommandOutcome::Invalid, "bad_payload"));
+    } else {
+      ESP_LOGW(TAG, "command without valid cmd_id ignored");
+    }
+    return;
+  }
+  int64_t now_ms = 0;
+  const bool clock_synced = clock_now_epoch_ms(&now_ms);
+  const GuardVerdict verdict = command_guard_check(command, clock_synced, now_ms);
+  queue_cmd_result(make_result(command.cmd_id, verdict.outcome, verdict.reason));
+  if (verdict.outcome != CommandOutcome::Forwarded) return;
+
+  CommandRequest request{};
+  strncpy(request.cmd_id, command.cmd_id, CMD_ID_LEN);
+  request.type = command.type;
+  if (!event_source_submit_command(request)) ESP_LOGW(TAG, "command queue full");
+  remember_pending(command.cmd_id, millis());
+}
+
+// Respostas da central e prazos vencidos (central em silêncio).
+void service_command_results(uint32_t now) {
+  CommandResult result;
+  while (event_source_receive_result(&result, 0)) {
+    if (take_pending(result.cmd_id)) {
+      queue_cmd_result(result);
+    } else {
+      ESP_LOGW(TAG, "late central result ignored cmd=%.8s", result.cmd_id);
+    }
+  }
+  for (PendingCommand& slot : pending) {
+    if (slot.used && static_cast<int32_t>(now - slot.deadline_ms) >= 0) {
+      slot.used = false;
+      queue_cmd_result(make_result(slot.cmd_id, CommandOutcome::NoResponse, "central_silent"));
+    }
+  }
 }
 
 void handle_report(const SourceReport& incoming) {
@@ -130,6 +228,7 @@ void gateway_task(void*) {
 
     net_service();
     const uint32_t now = millis();
+    service_command_results(now);
     if (net_is_connected()) {
       if (announce_online && publish_status_online()) announce_online = false;
       if (!announce_online && state_dirty && has_current && publish_state()) state_dirty = false;
@@ -153,9 +252,10 @@ void gateway_task(void*) {
 void gateway_start() {
   pinMode(PIN_STATUS_LED, OUTPUT);
   event_outbox_init();
+  command_guard_init();
   codec_encode_status(DEVICE_ID, false, device_info_boot_id(), nullptr, nullptr, nullptr,
                       will_payload, sizeof(will_payload));
-  net_init({on_connected, on_disconnected, event_outbox_on_ack}, will_payload);
+  net_init({on_connected, on_disconnected, event_outbox_on_ack, on_command}, will_payload);
   xTaskCreatePinnedToCore(gateway_task, "gateway", GATEWAY_TASK_STACK_BYTES, nullptr,
                           GATEWAY_TASK_PRIORITY, nullptr, ARDUINO_RUNNING_CORE);
 }

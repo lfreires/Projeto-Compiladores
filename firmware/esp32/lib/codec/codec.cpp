@@ -1,6 +1,9 @@
 #include "codec.h"
 
 #include <ArduinoJson.h>
+#include <ctype.h>
+#include <stdio.h>
+#include <string.h>
 
 namespace {
 
@@ -89,6 +92,93 @@ size_t codec_encode_status(const char* device_id, bool online, uint32_t boot_id,
   if (fw_version != nullptr) doc["fw_version"] = fw_version;
   if (reset_reason != nullptr) doc["reset_reason"] = reset_reason;
   if (ts != nullptr) doc["ts"] = ts;
+  return finish(doc, out, capacity);
+}
+
+namespace {
+
+// Dias desde 1970-01-01 para uma data civil (algoritmo de H. Hinnant, válido para o calendário
+// gregoriano proléptico). Evita depender de timegm, que não existe no newlib da ESP32.
+int64_t days_from_civil(int64_t year, unsigned month, unsigned day) {
+  year -= month <= 2;
+  const int64_t era = (year >= 0 ? year : year - 399) / 400;
+  const unsigned yoe = static_cast<unsigned>(year - era * 400);
+  const unsigned doy = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1;
+  const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return era * 146097 + static_cast<int64_t>(doe) - 719468;
+}
+
+bool is_uuid(const char* text) {
+  if (strlen(text) != CMD_ID_LEN) return false;
+  for (uint8_t i = 0; i < CMD_ID_LEN; ++i) {
+    const bool dash_position = i == 8 || i == 13 || i == 18 || i == 23;
+    if (dash_position ? text[i] != '-' : !isxdigit(static_cast<unsigned char>(text[i]))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+}  // namespace
+
+bool codec_parse_iso8601_ms(const char* text, int64_t* out_ms) {
+  if (text == nullptr) return false;
+  int year, month, day, hour, minute, second, consumed = 0;
+  if (sscanf(text, "%4d-%2d-%2dT%2d:%2d:%2d%n", &year, &month, &day, &hour, &minute, &second,
+             &consumed) != 6 || consumed != 19) {
+    return false;
+  }
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 60) {
+    return false;
+  }
+  const char* rest = text + consumed;
+  int millis = 0;
+  if (*rest == '.') {
+    int digits = 0;
+    for (++rest; isdigit(static_cast<unsigned char>(*rest)); ++rest, ++digits) {
+      if (digits < 3) millis = millis * 10 + (*rest - '0');
+    }
+    if (digits == 0) return false;
+    for (; digits < 3; ++digits) millis *= 10;
+  }
+  if (strcmp(rest, "Z") != 0) return false;  // o contrato usa sempre UTC
+  const int64_t days = days_from_civil(year, static_cast<unsigned>(month),
+                                       static_cast<unsigned>(day));
+  *out_ms = ((days * 24 + hour) * 60 + minute) * 60000LL + second * 1000LL + millis;
+  return true;
+}
+
+DecodeStatus codec_decode_command(const char* json, size_t length, DecodedCommand* out) {
+  out->cmd_id[0] = '\0';
+  JsonDocument doc;
+  if (deserializeJson(doc, json, length) != DeserializationError::Ok) {
+    return DecodeStatus::BadPayload;
+  }
+  const char* cmd_id = doc["cmd_id"] | "";
+  if (is_uuid(cmd_id)) {
+    strncpy(out->cmd_id, cmd_id, CMD_ID_LEN);
+    out->cmd_id[CMD_ID_LEN] = '\0';
+  } else {
+    return DecodeStatus::BadPayload;
+  }
+  const char* schema = doc["schema"] | "";
+  const char* type = doc["type"] | "";
+  if (strcmp(schema, "perimeter.cmd/1") != 0 || !command_type_parse(type, &out->type) ||
+      !codec_parse_iso8601_ms(doc["expires_at"] | "", &out->expires_at_ms)) {
+    return DecodeStatus::BadPayload;
+  }
+  return DecodeStatus::Ok;
+}
+
+size_t codec_encode_cmd_result(const MessageMeta& meta, const CommandResult& result, char* out,
+                               size_t capacity) {
+  JsonDocument doc;
+  put_envelope(doc, "perimeter.cmd_result/1", meta);
+  doc["cmd_id"] = result.cmd_id;
+  doc["stage"] = command_stage_name(command_outcome_stage(result.outcome));
+  doc["outcome"] = command_outcome_name(result.outcome);
+  if (result.has_central_state) doc["central_state"] = central_state_name(result.central);
+  if (result.reason[0] != '\0') doc["reason"] = result.reason;
   return finish(doc, out, capacity);
 }
 

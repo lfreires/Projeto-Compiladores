@@ -9,6 +9,7 @@
 
 constexpr uint8_t ZONE_COUNT = 4;
 constexpr uint8_t REASON_MAX_LEN = 24;
+constexpr uint8_t CMD_ID_LEN = 36;  // UUID textual: 8-4-4-4-12
 
 enum class ZoneState : uint8_t { Isolada, Monitora, Vigia, Confirma, AlNormal, AlDeg };
 enum class CentralState : uint8_t { Desarmada, Armada, Atraso, Disparo };
@@ -40,6 +41,42 @@ struct SourceReport {
   bool test;
   char reason[REASON_MAX_LEN];  // ex.: "debug_button"
 };
+
+// --- Comandos (FT-002) ------------------------------------------------------------------------
+enum class CommandType : uint8_t { Arm, Disarm };
+enum class CommandStage : uint8_t { Received, Completed };  // transporte x execução
+enum class CommandOutcome : uint8_t {
+  Forwarded, Expired, Duplicate, Invalid,  // estágio Received (decisão do gateway)
+  Confirmed, Refused, NoResponse,          // estágio Completed (decisão da central)
+};
+
+// Comando já decodificado do MQTT, antes da validação do gateway.
+struct DecodedCommand {
+  char cmd_id[CMD_ID_LEN + 1];
+  CommandType type;
+  int64_t expires_at_ms;  // epoch UTC em milissegundos
+};
+
+// Pedido repassado pelo gateway à central (origem de eventos).
+struct CommandRequest {
+  char cmd_id[CMD_ID_LEN + 1];
+  CommandType type;
+};
+
+// Resposta da central (ou do próprio gateway) a um comando.
+struct CommandResult {
+  char cmd_id[CMD_ID_LEN + 1];
+  CommandOutcome outcome;
+  bool has_central_state;
+  CentralState central;
+  char reason[REASON_MAX_LEN];
+};
+
+const char* command_type_name(CommandType type);
+bool command_type_parse(const char* name, CommandType* out);
+const char* command_outcome_name(CommandOutcome outcome);
+CommandStage command_outcome_stage(CommandOutcome outcome);
+const char* command_stage_name(CommandStage stage);
 
 const char* zone_state_name(ZoneState state);
 const char* central_state_name(CentralState state);

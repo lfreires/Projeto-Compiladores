@@ -43,12 +43,14 @@ Backoff mqtt_backoff;
 bool wifi_was_connected = false;
 bool mqtt_connecting = false;
 bool purge_client_queue = false;
+bool subscribe_pending = false;  // assinar `cmd` fora do callback, após a conexão
 uint32_t sessions = 0;
 
 void on_mqtt_connected(bool /*session_present*/) {
   mqtt_connecting = false;
   mqtt_backoff.reset();
   ++sessions;
+  subscribe_pending = true;
   ESP_LOGI(TAG, "mqtt connected sessions=%lu", static_cast<unsigned long>(sessions));
   if (callbacks.on_connected) callbacks.on_connected();
 }
@@ -62,6 +64,18 @@ void on_mqtt_disconnected(espMqttClientTypes::DisconnectReason reason) {
   ESP_LOGW(TAG, "mqtt disconnected reason=%u retry_in_ms=%lu", static_cast<unsigned>(reason),
            static_cast<unsigned long>(mqtt_backoff.delay_ms));
   if (callbacks.on_disconnected) callbacks.on_disconnected();
+}
+
+void on_mqtt_message(const espMqttClientTypes::MessageProperties& /*properties*/,
+                     const char* topic, const uint8_t* payload, size_t length, size_t index,
+                     size_t total) {
+  // Comandos são pequenos: uma mensagem fragmentada não é um comando válido.
+  if (index != 0 || length != total) {
+    ESP_LOGW(TAG, "fragmented message ignored topic=%s total=%u", topic,
+             static_cast<unsigned>(total));
+    return;
+  }
+  if (callbacks.on_command) callbacks.on_command(reinterpret_cast<const char*>(payload), length);
 }
 
 void on_mqtt_published(uint16_t packet_id) {
@@ -100,6 +114,10 @@ void service_mqtt(uint32_t now) {
     if (!mqtt_connecting) mqtt_backoff.failed(now);
   }
   mqtt.loop();
+  if (subscribe_pending && mqtt.connected() && mqtt.subscribe(TOPIC_CMD, 1) != 0) {
+    subscribe_pending = false;
+    ESP_LOGI(TAG, "subscribed topic=%s", TOPIC_CMD);
+  }
 }
 
 }  // namespace
@@ -119,7 +137,8 @@ void net_init(const NetCallbacks& cb, const char* will_payload) {
       .setWill(TOPIC_STATUS, 1, true, will_payload)
       .onConnect(on_mqtt_connected)
       .onDisconnect(on_mqtt_disconnected)
-      .onPublish(on_mqtt_published);
+      .onPublish(on_mqtt_published)
+      .onMessage(on_mqtt_message);
 }
 
 void net_service() {
