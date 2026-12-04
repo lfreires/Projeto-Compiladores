@@ -44,6 +44,7 @@ import paho.mqtt.client as mqtt
 ROOT = Path(__file__).resolve().parent.parent
 ENV_FILE = ROOT / "infra" / "local" / ".env"
 CA_FILE = ROOT / "infra" / "local" / "generated" / "ca.crt"
+BOOT_ID_FILE = ROOT / "infra" / "local" / "generated" / "sim_boot_id"  # fora do Git
 
 DEVICE_ID = "central-sim"
 TOPIC_ROOT = f"perimeter/v1/{DEVICE_ID}"
@@ -70,6 +71,17 @@ def zone_snapshot(zone: int, state: str) -> dict:
             "deg": state in ("AL_DEG", "ISOLADA"), "fault": False}
 
 
+def next_boot_id() -> int:
+    """Como a NVS do firmware: cresce a cada execução, mesmo se duas começarem no mesmo segundo.
+
+    Um boot_id repetido faria o backend descartar eventos novos como duplicados (device:boot:seq).
+    """
+    last = int(BOOT_ID_FILE.read_text()) if BOOT_ID_FILE.exists() else 0
+    boot_id = max(last + 1, int(time.time())) & 0xFFFFFFFF
+    BOOT_ID_FILE.write_text(str(boot_id))
+    return boot_id
+
+
 def boot_report() -> dict:
     return {"central_state": "ARMADA", "degraded": False,
             "zones": [zone_snapshot(z, "VIGIA") for z in range(1, 5)]}
@@ -77,12 +89,13 @@ def boot_report() -> dict:
 
 class SimulatedGateway:
     def __init__(self, host: str, port: int, password: str) -> None:
-        self.boot_id = int(time.time()) & 0xFFFFFFFF
+        self.boot_id = next_boot_id()
         self.seq = 0
         self.started = time.monotonic()
         self.report = boot_report()
         self.last_event: dict | None = None
         self.connected = threading.Event()
+        self.diag_thread: threading.Thread | None = None
 
         self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=DEVICE_ID,
                                   clean_session=True)
@@ -109,7 +122,10 @@ class SimulatedGateway:
         # Dentro do callback não se pode esperar PUBACK: o callback roda na thread de rede.
         self._publish_state(wait=False)
         self.connected.set()
-        threading.Thread(target=self._diag_loop, daemon=True).start()
+        # Reconexões chamam este callback de novo: uma única tarefa de diagnóstico por execução.
+        if self.diag_thread is None:
+            self.diag_thread = threading.Thread(target=self._diag_loop, daemon=True)
+            self.diag_thread.start()
 
     def _publish(self, suffix: str, payload: dict, retain: bool = False, qos: int = 1,
                  wait: bool = True) -> None:
@@ -129,8 +145,10 @@ class SimulatedGateway:
                                 **copy.deepcopy(self.report)}, retain=True, wait=wait)
 
     def _diag_loop(self) -> None:
-        while self.connected.is_set():
+        while True:
             time.sleep(DIAG_PERIOD_S)
+            if not self.connected.is_set():
+                continue
             self._publish("diag", {
                 "schema": "perimeter.diag/1", "device_id": DEVICE_ID, "boot_id": self.boot_id,
                 "uptime_ms": int((time.monotonic() - self.started) * 1000), "ts": now_iso(),
@@ -159,6 +177,8 @@ class SimulatedGateway:
               f"zona={fields.get('zone', '-')} estado={fields.get('zone_state', fields['central_state'])}")
 
     def set_zone(self, zone: int, state: str, reason: str) -> None:
+        if not 1 <= zone <= len(self.report["zones"]):
+            raise ValueError(f"zona {zone} fora de 1..4")  # zona 0 alteraria a zona 4 (índice -1)
         report = copy.deepcopy(self.report)
         report["zones"][zone - 1] = zone_snapshot(zone, state)
         self.apply(report, reason)
