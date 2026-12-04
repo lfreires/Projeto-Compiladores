@@ -107,6 +107,8 @@ def ensure_certs(host_ip: str, force: bool) -> None:
                                          content_commitment=False, key_encipherment=False,
                                          data_encipherment=False, key_agreement=False,
                                          encipher_only=False, decipher_only=False), critical=True)
+            .add_extension(x509.SubjectKeyIdentifier.from_public_key(ca_key.public_key()),
+                           critical=False)
             .sign(ca_key, hashes.SHA256())
         )
         _write_key(GEN / "ca.key", ca_key)
@@ -133,6 +135,11 @@ def ensure_certs(host_ip: str, force: bool) -> None:
         .add_extension(x509.SubjectAlternativeName(sans), critical=False)
         .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
         .add_extension(x509.ExtendedKeyUsage([x509.oid.ExtendedKeyUsageOID.SERVER_AUTH]),
+                       critical=False)
+        # SKI/AKI: o Python 3.13 (verificação X.509 estrita) recusa certificados sem eles (KI-01).
+        .add_extension(x509.SubjectKeyIdentifier.from_public_key(server_key.public_key()),
+                       critical=False)
+        .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()),
                        critical=False)
         .sign(ca_key, hashes.SHA256())
     )

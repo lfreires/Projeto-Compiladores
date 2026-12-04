@@ -7,7 +7,7 @@ import logging
 from collections.abc import AsyncIterator
 
 from fastapi import FastAPI, Request
-from sse_starlette.sse import EventSourceResponse
+from sse_starlette.sse import EventSourceResponse, ServerSentEvent
 
 from app.core.bus import bus
 from app.core.config import get_settings
@@ -46,8 +46,11 @@ async def health() -> dict[str, object]:
 async def stream(request: Request) -> EventSourceResponse:
     """Server-Sent Events: avisa o painel que algo mudou para ele buscar os dados."""
 
-    async def generator() -> AsyncIterator[dict[str, str]]:
+    async def generator() -> AsyncIterator[dict[str, str] | ServerSentEvent]:
         async with bus.subscribe() as queue:
+            # Proxies (como o do Vite, em Node) só repassam os cabeçalhos junto com o primeiro
+            # dado. Sem isto, o navegador ficaria até o primeiro ping (15 s) sem abrir o canal.
+            yield ServerSentEvent(comment="conectado")
             while not await request.is_disconnected():
                 try:
                     message = await asyncio.wait_for(queue.get(), timeout=15)

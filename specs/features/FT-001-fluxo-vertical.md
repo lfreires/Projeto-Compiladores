@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Status | READY (WS-A parcialmente implementada) |
+| Status | IN_PROGRESS |
 | Requisitos | RF-13 (watchdog), RF-14, RF-15, RF-16, RF-17, RF-21, RF-22, RF-25, RF-26, RF-27, RF-29, RF-30, RNF-04, RNF-06 |
 | Contratos | [MQTT v1](../../contracts/mqtt/README.md) (`event`, `state`, `status`, `diag`) · [API v0.1](../../contracts/api/README.md) |
 | Depende de | — |
@@ -31,7 +31,7 @@ estatísticas e filtros (FT-005), segundo canal (FT-006), IA (FT-007), GCP (FT-0
 
 | Frente | Branch | Arquivos/módulos (exclusivos) | Status |
 |---|---|---|---|
-| WS-A Backend + simulador | `ft-001/ws-a-backend` | `backend/**`, `tools/**`, `infra/local/**` | IN_PROGRESS |
+| WS-A Backend + simulador | `ft-001/ws-a-backend` | `backend/**`, `tools/**`, `infra/local/**` | IN_REVIEW |
 | WS-B Firmware | `ft-001/ws-b-firmware` | `firmware/esp32/**` | READY |
 | WS-C Painel | `ft-001/ws-c-frontend` | `frontend/**` | READY |
 
@@ -40,13 +40,12 @@ WS-A vem antes de WS-B (o firmware precisa de broker e backend funcionando para 
 A integração WS-A + WS-C acontece quando o simulador estiver pronto.
 
 ### WS-A — fechar backend e simulador
-Já existe: ingestão, incidentes, e-mail, API, SSE, migração, 30 testes unitários/contrato.
-Falta:
-1. Corrigir KI-01 (certificado sem AKI/SKI) em `tools/dev_setup.py`; regenerar; backend conecta ao broker.
-2. `tools/simulate_device.py`: reproduz os mesmos gatilhos do Debug Source como `central-sim`, mais `replay` (duplicidade) e `offline` (LWT).
-3. Teste de contrato da API: fixtures de `contracts/api/examples/` validadas pelos modelos de resposta.
-4. Teste de integração com Postgres real (handlers: duplicidade, ordem do `state`, LWT antigo).
-5. Validar CA-2, CA-4, CA-5, CA-6 e CA-7 com o simulador; registrar evidências.
+Implementado: ingestão, incidentes, e-mail, API, SSE, migração e, nesta frente:
+1. ✅ Corrigir KI-01 (certificado sem AKI/SKI) em `tools/dev_setup.py`; regenerar; backend conecta ao broker.
+2. ✅ `tools/simulate_device.py`: reproduz os mesmos gatilhos do Debug Source como `central-sim`, mais `replay` (duplicidade) e `offline` (LWT).
+3. ✅ Teste de contrato da API: fixtures de `contracts/api/examples/` validadas pelos modelos de resposta.
+4. ✅ Teste de integração com Postgres real (handlers: duplicidade, ordem do `state`, LWT antigo).
+5. ✅ Validar CA-2, CA-4, CA-5, CA-6 e CA-7 com o simulador; registrar evidências.
 
 ### WS-B — firmware
 Arquitetura e padrões: [FIRMWARE.md](../../docs/architecture/FIRMWARE.md), [FIRMWARE_STANDARDS.md](../../docs/engineering/FIRMWARE_STANDARDS.md), [ESP32_PINOUT.md](../../docs/hardware/ESP32_PINOUT.md).
@@ -134,7 +133,8 @@ Os gatilhos avançados (falhas, cenários simultâneos) são da FT-004 (P-07).
 | Contrato MQTT | `backend/tests/test_contract_examples.py` | Schema ↔ exemplos ↔ Pydantic |
 | Contrato API | `backend/tests/test_api_examples.py` (WS-A) | Fixtures ↔ modelos de resposta |
 | Unitário | `backend/tests/test_incident_rules.py`, `test_alert_email.py` | CA-5, CA-6, CA-4 (conteúdo) |
-| Integração | Stack local + `tools/simulate_device.py` | CA-2, CA-4, CA-5, CA-6, CA-7 |
+| Integração (banco) | `backend/tests/integration/` (requer `TEST_DATABASE_URL`) | CA-2, CA-5, CA-6, CA-7 |
+| Integração (stack) | Stack local + `tools/simulate_device.py` | CA-2, CA-4, CA-5, CA-6, CA-7 |
 | Unitário firmware | `firmware/esp32/test/` (`pio test -e native`) | diff, codec, outbox |
 | Hardware | ESP32 real | CA-1, CA-3, CA-7, CA-8, CA-10 |
 | Frontend | Vitest (`lib/domain.ts`) + inspeção nos dois tamanhos e temas | CA-3, CA-12 |
@@ -148,3 +148,11 @@ Os gatilhos avançados (falhas, cenários simultâneos) são da FT-004 (P-07).
 |---|---|---|---|
 | 2026-12-03 | WS-A | `cd backend && uv run ruff check . && uv run pytest` | ruff ok; 30 testes passando |
 | 2026-12-03 | WS-A | Backend em Docker: `GET /api/health` | API ok; `mqtt_connected: false` (KI-01) |
+| 2026-12-04 | WS-A | `uv run tools/dev_setup.py --force-certs` + restart; `GET /api/health` | KI-01 resolvido: `mqtt_connected: true` |
+| 2026-12-04 | WS-A | `uv run pytest` com `TEST_DATABASE_URL` (Postgres 17 local) | 44 passando (unitários, contrato MQTT/API, 6 de integração) |
+| 2026-12-04 | WS-A | Simulador: `press 1; press 2; zone 3 CONFIRMA; zone 3 AL_NORMAL; replay` | CA-2: `seq` repetido gravado 1 vez · CA-5: 1 incidente com zonas [1,2,3] · CA-6: `CONFIRMA → AL_NORMAL` sem novo incidente/e-mail · 3 e-mails |
+| 2026-12-04 | WS-A | Mailpit API: cabeçalhos e corpo do último alerta | CA-4: central, zonas, horário (America/Sao_Paulo), tipo, estados, degradação, motivo e TESTE presentes; UTF-8 |
+| 2026-12-04 | WS-A | Simulador: `disarm; arm; press 4; offline` | Incidente #1 fechado no desarme; novo incidente #2; CA-7: LWT → `online: false`, evento `device_offline` (motivo `lwt`), `stale: true` |
+| 2026-12-04 | WS-A | Painel (proxy do Vite) contra o backend: `curl` com horário de chegada dos cabeçalhos de `/api/stream` | **Defeito:** cabeçalhos só chegavam no primeiro ping (15 s) — o proxy em Node só os repassa com o primeiro dado. Corrigido: o backend envia um comentário SSE ao conectar; cabeçalhos e `: conectado` chegam imediatamente |
+| 2026-12-04 | WS-A + WS-C | ESP32 real `press 2` → painel (`MutationObserver` no cartão da zona 2) | CA-3: "Alarme confirmado" exibido em ≤ 1,99 s após o envio (limite superior, inclui abertura da serial) |
+| 2026-12-04 | WS-A | Revisão cruzada do simulador: duas execuções seguidas; `zone 0`/`zone 5` | `boot_id` distintos (persistido e crescente); zonas fora de 1..4 recusadas sem publicar; uma única tarefa de diagnóstico por execução; 0 mensagens rejeitadas pelo backend |
