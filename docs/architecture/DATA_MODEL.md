@@ -10,6 +10,7 @@ erDiagram
   devices ||--o{ incidents : sofre
   incidents ||--o{ events : agrupa
   incidents ||--o{ notifications : gera
+  users ||--o{ user_sessions : abre
 
   devices {
     string id PK "device_id do contrato"
@@ -59,7 +60,32 @@ erDiagram
     string channel
     string status "pending | sent | failed"
   }
+  users {
+    int id PK
+    string username UK "minúsculas"
+    string role "admin | morador"
+    string password_hash "Argon2id"
+    bool active
+  }
+  user_sessions {
+    string token_hash PK "SHA-256 do token do cookie"
+    int user_id FK
+    timestamptz last_used_at
+    timestamptz expires_at "último uso + 12 h"
+  }
+  audit_log {
+    bigint id PK
+    timestamptz at
+    string username "texto: guarda também tentativas de usuário inexistente"
+    string action
+    string target
+    bool success
+    jsonb detail "nunca senha"
+  }
 ```
+
+`commands` (FT-002) e `audit_log` guardam o usuário como texto (`requested_by`, `username`), sem
+chave estrangeira: o histórico continua legível mesmo se a conta for desativada.
 
 ## Decisões
 
@@ -72,6 +98,8 @@ erDiagram
 | Disparos | Contagem de `incidents` | RF-22: confirmação não conta novo disparo |
 | Testes | `test` em `events` e `incidents` | RF-24: excluir de estatísticas |
 | Antirrepetição | Única `(incident_id, kind, zone, channel)` | RF-30 |
+| Senhas | Só hash Argon2id em `users.password_hash` | CA-8 da FT-003 |
+| Sessões | Só o hash do token em `user_sessions` | Vazamento do banco não entrega sessões válidas |
 
 `commands` (FT-002): um registro por pedido de arme/desarme com status, motivo, horários de
 emissão, validade, repasse e conclusão e o estado efetivo informado pela central. Índice único

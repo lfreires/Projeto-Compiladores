@@ -8,7 +8,10 @@
 | Dispositivo falso publicando eventos | Usuário e senha por dispositivo; ACL por tópico (`%u` = `device_id`); backend confere `device_id` do payload contra o tópico | ✅ |
 | Dispositivo publicando em nome de outro | ACL `pattern write perimeter/v1/%u/...` | ✅ |
 | Comando antigo reexecutado (replay) | `cmd` nunca retido; `expires_at` curto; `cmd_id` já visto é recusado | FT-002 |
-| Comando sem autorização | API autenticada; desarme com confirmação | FT-003 |
+| Comando sem autorização | Sessão obrigatória em toda a API e no stream; desarme pede a senha de novo (D-021); auditoria | ✅ FT-003 |
+| Senha adivinhada por tentativa | 5 falhas em 15 min por usuário ou IP → 429; mensagem única de erro | ✅ FT-003 |
+| Roubo de sessão por script (XSS) ou outro site (CSRF) | Cookie `HttpOnly` + `SameSite=Strict`; só JSON nas rotas que alteram algo; sem CORS | ✅ FT-003 |
+| Vazamento do banco | Senhas em Argon2id; sessões guardadas só como SHA-256 do token | ✅ FT-003 |
 | Payload malformado ou malicioso | Validação estrita pelo schema (`extra = forbid`, limites de tamanho) | ✅ |
 | Alerta repetido / inundação | Restrição única de notificação; um alerta por incidente/zona | ✅ |
 | Segredo vazado no repositório público | `.gitignore` + geração local + varredura no CI (FT-010) | Parcial |
@@ -24,6 +27,7 @@
 | Senha do Postgres | `tools/dev_setup.py` | `infra/local/.env` | Não |
 | CA e certificado do broker | `tools/dev_setup.py` | `infra/local/generated/` | Não |
 | Wi-Fi | Usuário | `firmware/esp32/include/secrets.h` | Não |
+| Senhas dos usuários do painel | Usuário, pelo script `python -m app.cli` | Banco, só o hash Argon2id | Não |
 | Segredos na GCP | FT-008 | Secret Manager | Não |
 
 ## 3. Repositório público
@@ -39,5 +43,5 @@
 |---|---|---|
 | CA | Autoassinada local | CA própria do projeto ou certificado público (FT-008) |
 | Firmware | Build `debug` | Build `release` |
-| Usuários do painel | — | FT-003 |
+| Usuários do painel | Contas por script; cookie sem `Secure` (HTTP local) | Mesmas contas; cookie `Secure` (só HTTPS) |
 | Banco e broker | Docker local | GCP, sem portas administrativas abertas |

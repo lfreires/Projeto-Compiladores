@@ -8,9 +8,11 @@
 ```text
 backend/app/
 ├── main.py                  composição: routers, consumidor MQTT, /api/health, /api/stream
+├── cli.py                   script de contas (python -m app.cli)
 ├── core/                    config (variáveis de ambiente), db (engine/sessão), bus (avisos SSE)
 ├── contracts/mqtt_v1.py     modelos Pydantic espelhando o JSON Schema
 └── modules/
+    ├── auth/                usuários, sessão, papéis, limite de tentativas, auditoria (FT-003)
     ├── ingest/              consumidor MQTT + handlers por tipo de mensagem
     ├── devices/             estado conhecido da central e das zonas + frescor; API
     ├── events/              histórico imutável; API
@@ -20,7 +22,8 @@ backend/app/
 
 Regra de dependência: `ingest` orquestra os demais; `devices`, `events`, `incidents` e
 `notifications` não se importam entre si, exceto modelos de leitura para a API.
-Módulos futuros: `auth` (FT-003), `stats` (FT-005), `assistant` (FT-007).
+`auth` é usado pelas rotas de todos os módulos (dependência `current_user`), mas não importa nenhum deles.
+Módulos futuros: `stats` (FT-005), `assistant` (FT-007).
 
 ## 2. Ingestão
 
@@ -55,6 +58,26 @@ vencer), `router.py` (API v0.2).
 - **Vencimento:** tarefa em segundo plano, a cada 1 s, marca `NO_RESPONSE` (`gateway_silent`) nos
   comandos sem resultado após `expires_at` (15 s, D-015) e avisa o painel pelo SSE `command`.
 
+## 2.2 Autenticação (FT-003)
+
+Módulo `auth`: `passwords.py` (Argon2id), `limiter.py` (tentativas), `service.py` (contas, sessão,
+auditoria; sem FastAPI), `deps.py` (`current_user`, `require_admin`, cookie), `router.py` (login,
+saída, `me`, auditoria). Decisões D-019 a D-022.
+
+- **Guarda:** `main.py` inclui os routers de dados com `dependencies=[Depends(current_user)]`; só
+  `health`, `auth/login` e `auth/logout` ficam abertos. Um teste falha se surgir rota nova sem guarda.
+- **Sessão:** token aleatório de 256 bits no cookie `HttpOnly`; o banco guarda só o SHA-256 dele
+  (`user_sessions`). Validade de 12 h renovada pelo uso, no máximo uma escrita por minuto.
+  Trocar a senha ou desativar a conta apaga as sessões do usuário.
+- **Login:** mesma resposta e mesmo custo de tempo para usuário inexistente, senha errada ou conta
+  desativada (hash fictício). Hash antigo é refeito com os parâmetros atuais no login.
+- **Tentativas:** 5 falhas em 15 min por usuário ou por IP → 429. Fica na memória do processo:
+  vale para uma instância; com várias (FT-008) teria de ir para o banco.
+- **Desarme:** a senha do próprio usuário é conferida antes de qualquer regra de comando; errada →
+  403, nada gravado nem publicado. `requested_by` = `username`.
+- **Papéis:** `diag` só para `admin`; `/api/audit` exige `admin`.
+- **Tempo real:** o stream exige sessão e a reconfere a cada 60 s.
+
 ## 3. Incidentes
 
 Regras em `modules/incidents/rules.py` (puras e testadas) — tabela em
@@ -74,8 +97,9 @@ Calculado na leitura, não armazenado.
 
 ## 6. Tempo real
 
-`GET /api/stream` (Server-Sent Events) envia apenas avisos (`event`, `state`, `status`, `diag`)
-com `device_id`; o painel rebusca pela API. Perder um aviso só atrasa a atualização.
+`GET /api/stream` (Server-Sent Events) envia apenas avisos (`event`, `state`, `status`, `diag`,
+`command`) com `device_id`; o painel rebusca pela API. Perder um aviso só atrasa a atualização.
+Exige sessão (FT-003).
 
 ## 7. Configuração
 
