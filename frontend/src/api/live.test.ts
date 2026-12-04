@@ -7,10 +7,18 @@ class Stream extends EventTarget {
   onopen: (() => void) | null = null
   onerror: (() => void) | null = null
   close = vi.fn()
-  constructor(public url: string) { super(); Stream.current = this }
-  send(type: string, data: string) { this.dispatchEvent(new MessageEvent(type, { data })) }
+  constructor(public url: string) {
+    super()
+    Stream.current = this
+  }
+  send(type: string, data: string) {
+    this.dispatchEvent(new MessageEvent(type, { data }))
+  }
 }
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 describe('tempo real', () => {
   it('não abre SSE em fixtures', () => {
     const source = vi.fn()
@@ -22,19 +30,31 @@ describe('tempo real', () => {
     expect(source).not.toHaveBeenCalled()
     client.clear()
   })
-  it.each(['event', 'state', 'status', 'diag'])('aviso %s invalida apenas consultas relacionadas', type => {
-    vi.stubGlobal('EventSource', Stream)
-    const client = new QueryClient()
-    const keys = [['devices'], ['device', 'central-01'], ['events', 'central-01', { limit: 10 }], ['events', 'central-01', { limit: 100 }], ['incidents', 'central-01'], ['events', null], ['device', 'outra'], ['events', 'outra']]
-    keys.forEach(key => client.setQueryData(key, []))
-    const stop = connectLive(client, vi.fn(), false)
-    expect(Stream.current.url).toBe('/api/stream')
-    Stream.current.send(type, JSON.stringify({ kind: type, device_id: 'central-01' }))
-    keys.forEach((key, index) => expect(client.getQueryState(key)?.isInvalidated).toBe(index < 6))
-    stop()
-    expect(Stream.current.close).toHaveBeenCalledOnce()
-    client.clear()
-  })
+  it.each(['event', 'state', 'status', 'diag'])(
+    'aviso %s invalida apenas consultas relacionadas',
+    (type) => {
+      vi.stubGlobal('EventSource', Stream)
+      const client = new QueryClient()
+      const keys = [
+        ['devices'],
+        ['device', 'central-01'],
+        ['events', 'central-01', { limit: 10 }],
+        ['events', 'central-01', { limit: 100 }],
+        ['incidents', 'central-01'],
+        ['events', null],
+        ['device', 'outra'],
+        ['events', 'outra'],
+      ]
+      keys.forEach((key) => client.setQueryData(key, []))
+      const stop = connectLive(client, vi.fn(), false)
+      expect(Stream.current.url).toBe('/api/stream')
+      Stream.current.send(type, JSON.stringify({ kind: type, device_id: 'central-01' }))
+      keys.forEach((key, index) => expect(client.getQueryState(key)?.isInvalidated).toBe(index < 6))
+      stop()
+      expect(Stream.current.close).toHaveBeenCalledOnce()
+      client.clear()
+    },
+  )
   it('indica queda e reconexão, recupera dados e remove listeners', () => {
     vi.stubGlobal('EventSource', Stream)
     const client = new QueryClient()
@@ -62,6 +82,7 @@ describe('tempo real', () => {
     Stream.current.send('event', '{"device_id":42}')
     expect(warn).toHaveBeenCalledTimes(2)
     expect(invalidate).not.toHaveBeenCalled()
-    stop(); client.clear()
+    stop()
+    client.clear()
   })
 })

@@ -5,8 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Newton — Monitoramento perimétrico</title>
     <script>
-      try { document.documentElement.classList.toggle('dark', localStorage.getItem('theme') !== 'light') } catch { /* O tema escuro permanece quando o armazenamento está indisponível. */ }
+      try {
+        document.documentElement.classList.toggle('dark', localStorage.getItem('theme') !== 'light')
+      } catch {
+        /* O tema escuro permanece quando o armazenamento está indisponível. */
+      }
     </script>
   </head>
-  <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>

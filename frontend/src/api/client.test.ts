@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.resetModules() })
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+  vi.resetModules()
+})
 async function fixtures(scenario: string) {
   vi.stubEnv('VITE_USE_FIXTURES', 'true')
   vi.stubGlobal('window', { location: { search: `?fixture=${scenario}` } })
@@ -25,10 +29,16 @@ describe('modo fixtures', () => {
   })
   it('filtra por central, testes e limite', async () => {
     const api = await fixtures('alarm')
-    expect(await api.getEvents({ device_id: 'central-01', include_test: true, limit: 2 })).toHaveLength(2)
-    const production = await api.getEvents({ device_id: 'central-01', include_test: false, limit: 100 })
+    expect(
+      await api.getEvents({ device_id: 'central-01', include_test: true, limit: 2 }),
+    ).toHaveLength(2)
+    const production = await api.getEvents({
+      device_id: 'central-01',
+      include_test: false,
+      limit: 100,
+    })
     expect(production).toHaveLength(2)
-    expect(production.every(event => !event.test)).toBe(true)
+    expect(production.every((event) => !event.test)).toBe(true)
     expect(await api.getEvents({ device_id: 'central-sim' })).toEqual([])
   })
   it('sinaliza central inexistente e usa alarm como cenário padrão', async () => {
@@ -45,7 +55,10 @@ describe('cliente HTTP', () => {
     const api = await import('./client')
     const signal = new AbortController().signal
     await api.getEvents({ device_id: 'central-01', include_test: false, limit: 100 }, signal)
-    expect(fetch).toHaveBeenCalledWith('/api/events?include_test=false&limit=100&device_id=central-01', expect.objectContaining({ signal }))
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/events?include_test=false&limit=100&device_id=central-01',
+      expect.objectContaining({ signal }),
+    )
     await api.getDevice('central/a')
     expect(fetch).toHaveBeenLastCalledWith('/api/devices/central%2Fa', expect.anything())
   })

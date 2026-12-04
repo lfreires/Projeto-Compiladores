@@ -9,7 +9,16 @@ import './index.css'
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 5_000 } } })
 createRoot(document.getElementById('root')!).render(
-  <StrictMode><QueryClientProvider client={client}><BrowserRouter><Routes>
-    <Route element={<AppShell />}><Route index element={<Dashboard />} /><Route path="historico" element={<History />} /></Route>
-  </Routes></BrowserRouter></QueryClientProvider></StrictMode>,
+  <StrictMode>
+    <QueryClientProvider client={client}>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route index element={<Dashboard />} />
+            <Route path="historico" element={<History />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </QueryClientProvider>
+  </StrictMode>,
 )

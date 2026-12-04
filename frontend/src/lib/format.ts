@@ -9,5 +9,7 @@ export function dateTime(value: string | null) {
 export function relativeTime(value: string | null) {
   if (!value) return 'Nenhuma mensagem recebida'
   const date = parseISO(value)
-  return isValid(date) ? `Atualizado ${formatDistanceToNow(date, { addSuffix: true, locale: ptBR })}` : 'Horário inválido'
+  return isValid(date)
+    ? `Atualizado ${formatDistanceToNow(date, { addSuffix: true, locale: ptBR })}`
+    : 'Horário inválido'
 }
