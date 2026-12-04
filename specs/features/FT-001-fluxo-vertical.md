@@ -52,7 +52,8 @@ Falta:
 Arquitetura e padrões: [FIRMWARE.md](../../docs/architecture/FIRMWARE.md), [FIRMWARE_STANDARDS.md](../../docs/engineering/FIRMWARE_STANDARDS.md), [ESP32_PINOUT.md](../../docs/hardware/ESP32_PINOUT.md).
 Ambientes `debug`, `release` e `native`; testes Unity para `domain`, `report_diff`, `codec`, `event_outbox`.
 Uso, botões e comandos de console: [`firmware/esp32/README.md`](../../firmware/esp32/README.md).
-Pendente de hardware: gravar na ESP32 e validar CA-1, CA-3, CA-7, CA-8 e CA-10 na bancada.
+Validado na bancada (ESP32-D0WD-V3): conexão TLS, disparo, fila offline (CA-8) e watchdog (CA-10).
+Pendentes: botão físico (CA-1), painel (CA-3, depende da WS-C) e corte de energia (CA-7 na placa).
 
 ### WS-C — painel
 Arquitetura e design: [FRONTEND.md](../../docs/architecture/FRONTEND.md) · contrato: [API](../../contracts/api/README.md).
@@ -153,3 +154,8 @@ Os gatilhos avançados (falhas, cenários simultâneos) são da FT-004 (P-07).
 | 2026-12-04 | WS-B | `pio run -e debug` / `pio run -e release` (Arduino-ESP32 2.0.17, espMqttClient 1.7.3) | Ambos compilam sem avisos do projeto; debug: RAM 19,9%, flash 75,1%; release: RAM 19,8%, flash 71,0% |
 | 2026-12-04 | WS-B | `tools/test_firmware_native.ps1` (Unity em contêiner Linux) | 21 testes passando: domain, report_diff, codec, event_outbox |
 | 2026-12-04 | WS-B | `xtensa-esp32-elf-nm` nos dois `firmware.elf` procurando símbolos do Debug Source | CA-11: debug = 4 símbolos, release = 0 |
+| 2026-12-04 | WS-B | Gravação na ESP32-D0WD-V3 (COM3) + log serial | Boot, Wi-Fi em ~4 s, MQTT/TLS com CA validada em ~2 s; backend: `online`, `fw 0.1.0`, `reset POWERON`, RSSI -53 dBm |
+| 2026-12-04 | WS-B | Console: `press 1`, `zone 2 CONFIRMA`, `zone 2 AL_NORMAL` | Eventos `central-01:1:{2,4,6}` no banco; 1 incidente com zonas [1,2]; 2 e-mails TESTE; 0 duplicados (equivalente ao CA-1 via console) |
+| 2026-12-04 | WS-B | Broker parado 20 s; `press 3`, `zone 4 AL_DEG` durante a queda (1ª versão) | **Defeito:** conexão TLS bloqueou a tarefa >10 s → reset por TASK_WDT e perda dos 2 eventos. Corrigido limitando TCP a 3 s e TLS a 6 s; watchdog 15 s |
+| 2026-12-04 | WS-B | Mesmo ensaio após a correção | CA-8: `outbox=2` durante a queda, tentativas falham em 3 s, espera 8/16/30 s, entrega após religar, 0 duplicados, sem reset (`boot_id` 19 mantido) |
+| 2026-12-04 | WS-B | Console: `hang` | CA-10: reset por TASK_WDT ~15 s depois, reconexão em 3,6 s, backend com `reset_reason=TASK_WDT`, LWT do boot anterior seguido de `device_online` |

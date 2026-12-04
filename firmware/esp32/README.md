@@ -21,6 +21,10 @@ Pinagem: [`docs/hardware/ESP32_PINOUT.md`](../../docs/hardware/ESP32_PINOUT.md).
 
 Monitor serial: `pio device monitor` (115200 baud). Análise estática: `pio check -e debug`.
 
+Se a gravação falhar com *Wrong boot mode*, a placa não entra sozinha em modo de gravação:
+segure **BOOT**, aperte e solte **EN**, solte **BOOT** e grave de novo. Cada tentativa do esptool
+reinicia a placa, o que incrementa o `boot_id` — esperado.
+
 ## Botões e console (build `debug`)
 
 Botões nos GPIO 32, 33, 25 e 26 (para GND) colocam as zonas 1–4 em `AL_NORMAL`.
@@ -33,7 +37,7 @@ No monitor serial, digite `help`:
 | `central <ESTADO>` | Central → `DESARMADA`, `ARMADA`, `ATRASO` ou `DISPARO` |
 | `arm` / `disarm` | Central armada com zonas `VIGIA` / desarmada com zonas `MONITORA` |
 | `degraded on\|off` | Sinal `MODO_DEGRADADO` |
-| `hang` | Trava a tarefa gateway; o watchdog reinicia a placa em 10 s (motivo `TASK_WDT`) |
+| `hang` | Trava a tarefa gateway; o watchdog reinicia a placa em 15 s (motivo `TASK_WDT`) |
 | `status` | Retrato atual, conexão, `boot_id`, `seq`, fila e reconexões |
 
 ## LED de status (GPIO 2)

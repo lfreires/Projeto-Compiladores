@@ -69,6 +69,9 @@ demais só se comunicam pela `report_queue`. Sem mutex, sem dados compartilhados
 - Mensagem `event`/`cmd_result` entra como *pendente*; ao publicar vira *em voo* com o
   `packetId`; só sai da fila no PUBACK. Ao desconectar, *em voo* volta a *pendente* (reenvio).
 - Cheia: descarta a mais antiga e incrementa `outbox_dropped` (aparece no `diag`).
+- A fila fica em RAM: um reinício (watchdog, queda de energia) perde o que estava pendente.
+  Após o boot, o retrato atual é republicado (`state`), então o estado conhecido se recupera;
+  o histórico daquele intervalo, não. Persistir a fila em flash fica como melhoria futura.
 - `state` não usa a fila: publica-se o retrato mais recente (retido) na reconexão e a cada mudança.
 - `diag` (QoS 0) só é enviado conectado.
 - Reenvios são seguros: o backend deduplica por `device_id:boot_id:seq`.
@@ -88,13 +91,19 @@ demais só se comunicam pela `report_queue`. Sem mutex, sem dados compartilhados
 
 - Wi-Fi e MQTT com espera progressiva: 1 s, 2 s, 4 s… até 30 s (cada tentativa de Wi-Fi tem ainda
   10 s para associar antes de contar como falha).
+- A conexão TLS é síncrona e bloqueia a tarefa `gateway`; por isso os prazos são limitados a
+  `TCP_CONNECT_TIMEOUT_S` (3 s) e `TLS_HANDSHAKE_TIMEOUT_S` (6 s). Os padrões da biblioteca
+  (30 s + 120 s) faziam o watchdog reiniciar a placa sempre que o broker estava fora do ar
+  (encontrado no teste de bancada da FT-001).
 - MQTT: TLS validando a CA (`MQTT_CA_CERT`), usuário = `device_id`, keepalive 15 s,
   LWT `status{online:false}` retido, `clientId` = `device_id`.
 - Assinatura: `perimeter/v1/{device_id}/cmd` (FT-002).
 
 ## 8. Watchdog (RF-13)
 
-- Task Watchdog com timeout `WDT_TIMEOUT_S` (padrão 10 s) e *panic* → reinício.
+- Task Watchdog com timeout `WDT_TIMEOUT_S` (15 s) e *panic* → reinício. O valor é dimensionado
+  pelo maior bloqueio legítimo (conexão TCP + TLS = 9 s) mais folga; um `static_assert` em
+  `app_config.h` impede compilar se essa relação for quebrada.
 - Cada tarefa inscrita alimenta o watchdog **só ao fim de uma iteração completa** (progresso verificado), nunca num laço de espera.
 - Comando de console `hang` (somente debug) trava a tarefa `gateway` de propósito para demonstrar o reset (rubrica: watchdog).
 
