@@ -32,6 +32,11 @@ Button buttons[ZONE_COUNT];
 char line[CONSOLE_LINE_MAX];
 size_t line_length = 0;
 
+// Retrato que a fila recusou (gateway ocupado). É reenviado na próxima iteração: como cada
+// retrato é completo, basta reenviar o mais recente para o gateway não perder a mudança.
+bool publish_pending = false;
+char pending_reason[REASON_MAX_LEN];
+
 // Flags coerentes com o estado, só para o retrato ficar legível no painel. Não é regra de MEF:
 // a central real informará os próprios valores.
 ZoneReport fixture_zone(ZoneState state) {
@@ -48,7 +53,15 @@ void set_all_zones(ZoneState state) {
 void publish(const char* reason) {
   SourceReport source{report, Origin::Debug, true, {}};
   strncpy(source.reason, reason, REASON_MAX_LEN - 1);
-  event_source_publish(source, PUBLISH_WAIT);
+  publish_pending = !event_source_publish(source, PUBLISH_WAIT);
+  if (publish_pending) {
+    strncpy(pending_reason, source.reason, REASON_MAX_LEN);
+    ESP_LOGW(TAG, "report refused by queue, will retry reason=%s", source.reason);
+  }
+}
+
+void retry_pending_publish() {
+  if (publish_pending) publish(pending_reason);
 }
 
 void print_status() {
@@ -169,6 +182,7 @@ void debug_task(void*) {
   for (;;) {
     poll_buttons(millis());
     poll_console();
+    retry_pending_publish();
     watchdog_feed();
     vTaskDelay(pdMS_TO_TICKS(BUTTON_SCAN_PERIOD_MS));
   }
