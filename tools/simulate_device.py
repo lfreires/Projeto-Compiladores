@@ -1,0 +1,264 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["paho-mqtt>=2.1"]
+# ///
+"""Simulador de gateway: publica mensagens do contrato MQTT v1 como `central-sim`.
+
+Serve para testar backend e painel sem a ESP32. É um REPRODUTOR DE CENÁRIOS, igual ao Debug
+Source do firmware: cada comando injeta um retrato pronto; nada é calculado a partir das regras
+da central (regra R1 de docs/engineering/ENGINEERING_GUIDELINES.md). Cada execução equivale a um boot (novo `boot_id`).
+
+Uso:
+  uv run tools/simulate_device.py                         # console interativo
+  uv run tools/simulate_device.py --run "press 1; wait 1; press 2; disarm"
+
+Comandos (mesmos nomes do console do firmware, FT-001):
+  press <n>              zona n -> AL_NORMAL (equivale ao botão n)
+  zone <n> <ESTADO>      zona n -> ISOLADA|MONITORA|VIGIA|CONFIRMA|AL_NORMAL|AL_DEG
+  central <ESTADO>       central -> DESARMADA|ARMADA|ATRASO|DISPARO
+  arm                    central ARMADA, zonas VIGIA
+  disarm                 central DESARMADA, zonas MONITORA
+  degraded on|off        sinal MODO_DEGRADADO
+  replay                 republica o último evento com o MESMO seq (teste de duplicidade)
+  offline                derruba a conexão sem DISCONNECT (o broker publica o LWT) e encerra
+  wait <segundos>        pausa
+  status                 mostra o retrato atual
+  help / quit
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import shlex
+import ssl
+import sys
+import threading
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+
+import paho.mqtt.client as mqtt
+
+ROOT = Path(__file__).resolve().parent.parent
+ENV_FILE = ROOT / "infra" / "local" / ".env"
+CA_FILE = ROOT / "infra" / "local" / "generated" / "ca.crt"
+
+DEVICE_ID = "central-sim"
+TOPIC_ROOT = f"perimeter/v1/{DEVICE_ID}"
+DIAG_PERIOD_S = 30
+FW_VERSION = "sim-0.1.0"
+
+ZONE_STATES = ("ISOLADA", "MONITORA", "VIGIA", "CONFIRMA", "AL_NORMAL", "AL_DEG")
+CENTRAL_STATES = ("DESARMADA", "ARMADA", "ATRASO", "DISPARO")
+
+
+def now_iso() -> str:
+    return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def read_env() -> dict[str, str]:
+    pairs = (line.split("=", 1) for line in ENV_FILE.read_text().splitlines() if "=" in line)
+    return {k.strip(): v.strip() for k, v in pairs if not k.startswith("#")}
+
+
+def zone_snapshot(zone: int, state: str) -> dict:
+    """Flags coerentes com o estado, só para o retrato ficar legível (não é regra de MEF)."""
+    return {"zone": zone, "state": state,
+            "al": state in ("CONFIRMA", "AL_NORMAL", "AL_DEG"),
+            "deg": state in ("AL_DEG", "ISOLADA"), "fault": False}
+
+
+def boot_report() -> dict:
+    return {"central_state": "ARMADA", "degraded": False,
+            "zones": [zone_snapshot(z, "VIGIA") for z in range(1, 5)]}
+
+
+class SimulatedGateway:
+    def __init__(self, host: str, port: int, password: str) -> None:
+        self.boot_id = int(time.time()) & 0xFFFFFFFF
+        self.seq = 0
+        self.started = time.monotonic()
+        self.report = boot_report()
+        self.last_event: dict | None = None
+        self.connected = threading.Event()
+
+        self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=DEVICE_ID,
+                                  clean_session=True)
+        self.client.username_pw_set(DEVICE_ID, password)
+        self.client.tls_set(ca_certs=str(CA_FILE), tls_version=ssl.PROTOCOL_TLS_CLIENT)
+        self.client.will_set(f"{TOPIC_ROOT}/status", json.dumps(
+            {"schema": "perimeter.status/1", "device_id": DEVICE_ID, "online": False,
+             "boot_id": self.boot_id}), qos=1, retain=True)
+        self.client.on_connect = self._on_connect
+        self.client.connect(host, port, keepalive=15)
+        self.client.loop_start()
+        if not self.connected.wait(10):
+            sys.exit("não conectou ao broker (veja infra/local e o .env)")
+
+    # --- MQTT -------------------------------------------------------------------------------
+    def _on_connect(self, client, _userdata, _flags, reason_code, _props) -> None:
+        if reason_code.is_failure:
+            print(f"conexão recusada: {reason_code}")
+            return
+        self._publish("status", {"schema": "perimeter.status/1", "device_id": DEVICE_ID,
+                                 "online": True, "boot_id": self.boot_id,
+                                 "fw_version": FW_VERSION, "reset_reason": "SIMULATOR",
+                                 "ts": now_iso()}, retain=True, wait=False)
+        # Dentro do callback não se pode esperar PUBACK: o callback roda na thread de rede.
+        self._publish_state(wait=False)
+        self.connected.set()
+        threading.Thread(target=self._diag_loop, daemon=True).start()
+
+    def _publish(self, suffix: str, payload: dict, retain: bool = False, qos: int = 1,
+                 wait: bool = True) -> None:
+        info = self.client.publish(f"{TOPIC_ROOT}/{suffix}", json.dumps(payload), qos=qos,
+                                   retain=retain)
+        if qos and wait:
+            info.wait_for_publish(5)  # espera o PUBACK, como a outbox do firmware
+
+    def _envelope(self) -> dict:
+        self.seq += 1
+        return {"device_id": DEVICE_ID, "boot_id": self.boot_id, "seq": self.seq,
+                "ts": now_iso(), "uptime_ms": int((time.monotonic() - self.started) * 1000),
+                "origin": "debug", "test": True}
+
+    def _publish_state(self, wait: bool = True) -> None:
+        self._publish("state", {"schema": "perimeter.state/1", **self._envelope(),
+                                **copy.deepcopy(self.report)}, retain=True, wait=wait)
+
+    def _diag_loop(self) -> None:
+        while self.connected.is_set():
+            time.sleep(DIAG_PERIOD_S)
+            self._publish("diag", {
+                "schema": "perimeter.diag/1", "device_id": DEVICE_ID, "boot_id": self.boot_id,
+                "uptime_ms": int((time.monotonic() - self.started) * 1000), "ts": now_iso(),
+                "free_heap": 200000, "min_free_heap": 190000, "wifi_rssi": -50,
+                "outbox_depth": 0, "outbox_dropped": 0, "mqtt_reconnects": 0}, qos=0)
+
+    # --- Retratos ---------------------------------------------------------------------------
+    def apply(self, new_report: dict, reason: str) -> None:
+        """Publica um evento por campo alterado e depois o retrato (mesma regra do gateway)."""
+        old = self.report
+        self.report = new_report
+        common = {"central_state": new_report["central_state"],
+                  "degraded": new_report["degraded"], "reason": reason}
+        if old["central_state"] != new_report["central_state"]:
+            self._event({"type": "central_state_changed", **common})
+        for before, after in zip(old["zones"], new_report["zones"], strict=True):
+            if before["state"] != after["state"]:
+                self._event({"type": "zone_state_changed", "zone": after["zone"],
+                             "zone_state": after["state"], **common})
+        self._publish_state()
+
+    def _event(self, fields: dict) -> None:
+        self.last_event = {"schema": "perimeter.event/1", **self._envelope(), **fields}
+        self._publish("event", self.last_event)
+        print(f"  event seq={self.last_event['seq']} {fields['type']} "
+              f"zona={fields.get('zone', '-')} estado={fields.get('zone_state', fields['central_state'])}")
+
+    def set_zone(self, zone: int, state: str, reason: str) -> None:
+        report = copy.deepcopy(self.report)
+        report["zones"][zone - 1] = zone_snapshot(zone, state)
+        self.apply(report, reason)
+
+    def replay(self) -> None:
+        if self.last_event is None:
+            print("  nenhum evento para repetir")
+            return
+        self._publish("event", self.last_event)
+        print(f"  event seq={self.last_event['seq']} REPETIDO")
+
+    def drop_connection(self) -> None:
+        """Fecha o socket sem DISCONNECT: o broker trata como queda e publica o LWT."""
+        self.connected.clear()
+        self.client.loop_stop()
+        sock = self.client.socket()
+        if sock is not None:
+            sock.close()
+
+
+def execute(gw: SimulatedGateway, line: str) -> bool:
+    """Executa um comando; devolve False para encerrar."""
+    args = shlex.split(line)
+    if not args:
+        return True
+    cmd, rest = args[0].lower(), args[1:]
+    try:
+        match cmd:
+            case "press":
+                gw.set_zone(int(rest[0]), "AL_NORMAL", "debug_button")
+            case "zone" if rest[1].upper() in ZONE_STATES:
+                gw.set_zone(int(rest[0]), rest[1].upper(), "debug_console")
+            case "central" if rest[0].upper() in CENTRAL_STATES:
+                gw.apply({**copy.deepcopy(gw.report), "central_state": rest[0].upper()},
+                         "debug_console")
+            case "arm":
+                gw.apply({"central_state": "ARMADA", "degraded": gw.report["degraded"],
+                          "zones": [zone_snapshot(z, "VIGIA") for z in range(1, 5)]},
+                         "debug_console")
+            case "disarm":
+                gw.apply({"central_state": "DESARMADA", "degraded": gw.report["degraded"],
+                          "zones": [zone_snapshot(z, "MONITORA") for z in range(1, 5)]},
+                         "debug_console")
+            case "degraded" if rest[0] in ("on", "off"):
+                gw.apply({**copy.deepcopy(gw.report), "degraded": rest[0] == "on"},
+                         "debug_console")
+            case "replay":
+                gw.replay()
+            case "offline":
+                gw.drop_connection()
+                print("  conexão derrubada; o broker deve publicar o LWT")
+                return False
+            case "wait":
+                time.sleep(float(rest[0]))
+            case "status":
+                print(json.dumps(gw.report, indent=2))
+            case "help":
+                print(__doc__)
+            case "quit" | "exit":
+                return False
+            case _:
+                print(f"  comando inválido: {line!r} (digite help)")
+    except (IndexError, ValueError):
+        print(f"  argumentos inválidos: {line!r} (digite help)")
+    return True
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Simulador de gateway (contrato MQTT v1)")
+    parser.add_argument("--host", default="localhost")
+    parser.add_argument("--port", type=int, default=8883)
+    parser.add_argument("--run", help='comandos separados por ";" (modo não interativo)')
+    args = parser.parse_args()
+
+    password = read_env()["MQTT_DEVICE_PASSWORD_CENTRAL_SIM"]
+    gw = SimulatedGateway(args.host, args.port, password)
+    print(f"conectado como {DEVICE_ID} (boot_id={gw.boot_id})")
+
+    if args.run:
+        for line in args.run.split(";"):
+            print(f"> {line.strip()}")
+            if not execute(gw, line):
+                return 0
+        time.sleep(0.5)
+    else:
+        while True:
+            try:
+                line = input("sim> ")
+            except EOFError:
+                break
+            if not execute(gw, line):
+                return 0
+    # Saída limpa não dispara o LWT; publica o offline explicitamente.
+    gw.connected.clear()
+    gw._publish("status", {"schema": "perimeter.status/1", "device_id": DEVICE_ID,
+                           "online": False, "boot_id": gw.boot_id}, retain=True)
+    gw.client.disconnect()
+    gw.client.loop_stop()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

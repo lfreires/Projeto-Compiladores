@@ -29,6 +29,26 @@ docker compose -f infra/local/docker-compose.yml --env-file infra/local/.env up 
 | http://localhost:8025 | Caixa de e-mails de teste (Mailpit) |
 | http://localhost:5173 | Painel (`cd frontend; pnpm dev`) |
 
+## Simular um gateway (sem ESP32)
+
+```powershell
+uv run tools/simulate_device.py                                  # console interativo (digite help)
+uv run tools/simulate_device.py --run "press 1; wait 1; press 2; disarm"
+```
+
+Publica como `central-sim`, com os mesmos gatilhos do console do firmware, mais `replay`
+(reenvia o último evento com o mesmo `seq`) e `offline` (derruba a conexão para o broker publicar o LWT).
+
+## Testes de integração do backend
+
+```powershell
+cd backend
+$env:TEST_DATABASE_URL = "postgresql+asyncpg://perimeter:<POSTGRES_PASSWORD do .env>@localhost:5432/perimeter_test"
+uv run pytest
+```
+
+Sem a variável, os testes de integração são ignorados e só rodam unitários e de contrato.
+
 ## Parar
 
 ```powershell
@@ -43,5 +63,5 @@ Acrescente `-v` para apagar também banco e dados do broker (irreversível).
 |---|---|---|
 | Avisos do Mosquitto sobre dono/permissão de `acl`/`passwd` | Arquivos montados do Windows | Esperado no ambiente local; não impede o funcionamento |
 | ESP32 não conecta ao broker | IP do PC mudou ou firewall | Rode `uv run tools/dev_setup.py` de novo (regera certificado se o IP mudou), regrave a ESP32 e libere a porta 8883 no Firewall do Windows |
-| Backend com `CERTIFICATE_VERIFY_FAILED ... Authority Key Identifier` | KI-01 | Corrigido na FT-001 WS-A; até lá o backend não conecta ao broker |
+| Backend com `CERTIFICATE_VERIFY_FAILED ... Authority Key Identifier` | Certificados gerados antes da correção do KI-01 | `uv run tools/dev_setup.py --force-certs` e reiniciar `mosquitto` e `backend` (regrave a ESP32: a CA muda) |
 | `mqtt_connected: false` | Broker parado ou senha diferente | `docker compose ... ps` e conferir `infra/local/.env` |
