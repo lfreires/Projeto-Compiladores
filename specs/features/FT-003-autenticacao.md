@@ -42,7 +42,7 @@ não há CORS liberado.
 
 | Frente | Branch | Arquivos/módulos (exclusivos) | Status |
 |---|---|---|---|
-| WS-A Backend | `ft-003/ws-a-backend` | `backend/**` (módulo `auth`, guarda nas rotas, `commands`), `contracts/api/**`, `infra/local/**`, `docs/architecture/{BACKEND,DATA_MODEL,SECURITY}.md`, `docs/operations/LOCAL_ENVIRONMENT.md` | IN_PROGRESS |
+| WS-A Backend | `ft-003/ws-a-backend` | `backend/**` (módulo `auth`, guarda nas rotas, `commands`), `contracts/api/**`, `infra/local/**`, `docs/architecture/{BACKEND,DATA_MODEL,SECURITY}.md`, `docs/operations/LOCAL_ENVIRONMENT.md` | IN_REVIEW |
 | WS-C Painel | `ft-003/ws-c-frontend` | `frontend/**` | TODO |
 
 - **WS-A:** tabelas `users`, `user_sessions`, `audit_log` (migração `0003`); hash Argon2id; limite de
