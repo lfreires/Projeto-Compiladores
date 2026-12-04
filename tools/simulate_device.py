@@ -6,7 +6,8 @@
 
 Serve para testar backend e painel sem a ESP32. É um REPRODUTOR DE CENÁRIOS, igual ao Debug
 Source do firmware: cada comando injeta um retrato pronto; nada é calculado a partir das regras
-da central (regra R1 de docs/engineering/ENGINEERING_GUIDELINES.md). Cada execução equivale a um boot (novo `boot_id`).
+da central (regra R1 de docs/engineering/ENGINEERING_GUIDELINES.md).
+Cada execução equivale a um boot (novo `boot_id`).
 
 Uso:
   uv run tools/simulate_device.py                         # console interativo
@@ -173,8 +174,9 @@ class SimulatedGateway:
     def _event(self, fields: dict) -> None:
         self.last_event = {"schema": "perimeter.event/1", **self._envelope(), **fields}
         self._publish("event", self.last_event)
+        state = fields.get("zone_state", fields["central_state"])
         print(f"  event seq={self.last_event['seq']} {fields['type']} "
-              f"zona={fields.get('zone', '-')} estado={fields.get('zone_state', fields['central_state'])}")
+              f"zona={fields.get('zone', '-')} estado={state}")
 
     def set_zone(self, zone: int, state: str, reason: str) -> None:
         if not 1 <= zone <= len(self.report["zones"]):
