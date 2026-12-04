@@ -51,6 +51,8 @@ pnpm build
 
 Uma diferença no schema é falha: ele deve ser atualizado na frente responsável pelo contrato, com a revisão correspondente.
 
+Coordene mudanças em `contracts/api/openapi.json` com a frente do painel: o contrato atualizado deve entrar junto com `frontend/src/api/schema.d.ts` regenerado por `pnpm gen:api`, no mesmo merge de integração. Na FT-002, a WS-A introduz a API v0.2 de comandos e a WS-C precisa entregar essa regeneração antes da integração. Mesclar somente o OpenAPI deixa o job `frontend` falhando até a atualização dos tipos; essa falha não deve ser contornada nem o check afrouxado.
+
 ### Firmware
 
 Em um checkout de teste, sem credenciais reais, execute em `firmware/esp32/`:
