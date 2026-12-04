@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Status | IN_PROGRESS |
+| Status | VALIDATED — pendentes de bancada: CA-1 (botão físico) e CA-7 (corte de energia na placa) |
 | Requisitos | RF-13 (watchdog), RF-14, RF-15, RF-16, RF-17, RF-21, RF-22, RF-25, RF-26, RF-27, RF-29, RF-30, RNF-04, RNF-06 |
 | Contratos | [MQTT v1](../../contracts/mqtt/README.md) (`event`, `state`, `status`, `diag`) · [API v0.1](../../contracts/api/README.md) |
 | Depende de | — |
@@ -31,9 +31,9 @@ estatísticas e filtros (FT-005), segundo canal (FT-006), IA (FT-007), GCP (FT-0
 
 | Frente | Branch | Arquivos/módulos (exclusivos) | Status |
 |---|---|---|---|
-| WS-A Backend + simulador | `ft-001/ws-a-backend` | `backend/**`, `tools/**`, `infra/local/**` | IN_REVIEW |
-| WS-B Firmware | `ft-001/ws-b-firmware` | `firmware/esp32/**`, `tools/test_firmware_native.ps1` | IN_REVIEW |
-| WS-C Painel | `ft-001/ws-c-frontend` | `frontend/**` | IN_REVIEW |
+| WS-A Backend + simulador | `ft-001/ws-a-backend` | `backend/**`, `tools/**`, `infra/local/**` | DONE |
+| WS-B Firmware | `ft-001/ws-b-firmware` | `firmware/esp32/**`, `tools/test_firmware_native.ps1` | DONE |
+| WS-C Painel | `ft-001/ws-c-frontend` | `frontend/**` | DONE |
 
 Ordem e paralelismo: WS-C começa imediatamente usando as fixtures de `contracts/api/examples/`.
 WS-A vem antes de WS-B (o firmware precisa de broker e backend funcionando para ser validado).
@@ -117,18 +117,18 @@ Os gatilhos avançados (falhas, cenários simultâneos) são da FT-004 (P-07).
 **Ordem do `state`:** só substitui o retrato se `(boot_id, seq)` for mais novo.
 
 ## Critérios de aceitação
-- [ ] CA-1 Botão 1 gera `zone_state_changed` zona 1 `AL_NORMAL` válido pelo schema.
-- [ ] CA-2 Evento recebido duas vezes é persistido uma única vez.
-- [ ] CA-3 O painel mostra a zona 1 em alarme em até 2 s, sem recarregar a página.
-- [ ] CA-4 E-mail chega ao Mailpit com central, zona(s), horário, tipo, estados, degradação, motivo e marca TESTE.
-- [ ] CA-5 Botão 2 com incidente aberto adiciona a zona 2 ao mesmo incidente (1 disparo, 2 zonas, 2 e-mails).
-- [ ] CA-6 `CONFIRMA → AL_NORMAL` na mesma zona não abre novo incidente nem envia e-mail.
-- [ ] CA-7 Desligar a ESP32 faz o painel mostrar *offline* (LWT) e a última atualização; sem mensagens por 75 s → *desatualizado*.
-- [ ] CA-8 Eventos gerados sem rede são entregues após a reconexão, sem duplicar no banco.
-- [ ] CA-9 Nenhum segredo no repositório.
-- [ ] CA-10 Comando `hang` provoca reset pelo watchdog; o `status` online seguinte traz o motivo `TASK_WDT`.
-- [ ] CA-11 Build `release` compila sem o Debug Source.
-- [ ] CA-12 Painel utilizável em 375 px e 1440 px, nos temas escuro e claro.
+- [ ] CA-1 Botão 1 gera `zone_state_changed` zona 1 `AL_NORMAL` válido pelo schema. *(validado pelo console `press`; botão físico pendente)*
+- [x] CA-2 Evento recebido duas vezes é persistido uma única vez.
+- [x] CA-3 O painel mostra a zona 1 em alarme em até 2 s, sem recarregar a página.
+- [x] CA-4 E-mail chega ao Mailpit com central, zona(s), horário, tipo, estados, degradação, motivo e marca TESTE.
+- [x] CA-5 Botão 2 com incidente aberto adiciona a zona 2 ao mesmo incidente (1 disparo, 2 zonas, 2 e-mails).
+- [x] CA-6 `CONFIRMA → AL_NORMAL` na mesma zona não abre novo incidente nem envia e-mail.
+- [ ] CA-7 Desligar a ESP32 faz o painel mostrar *offline* (LWT) e a última atualização; sem mensagens por 75 s → *desatualizado*. *(validado com simulador e com o LWT após reset da placa; corte de energia pendente)*
+- [x] CA-8 Eventos gerados sem rede são entregues após a reconexão, sem duplicar no banco.
+- [x] CA-9 Nenhum segredo no repositório.
+- [x] CA-10 Comando `hang` provoca reset pelo watchdog; o `status` online seguinte traz o motivo `TASK_WDT`.
+- [x] CA-11 Build `release` compila sem o Debug Source.
+- [x] CA-12 Painel utilizável em 375 px e 1440 px, nos temas escuro e claro.
 
 ## Casos de teste
 | Tipo | Local | Cobre |
@@ -180,3 +180,8 @@ Os gatilhos avançados (falhas, cenários simultâneos) são da FT-004 (P-07).
 | 2026-12-04 | WS-C | `$env:VITE_USE_FIXTURES='true'; pnpm dev:lan --port 5174 --strictPort`; acesso HTTP pelo IP Wi-Fi e inspeção das duas rotas, três fixtures, dois temas e 375/1440 px | Servidor escutando em `0.0.0.0`; endereço Wi-Fi respondeu HTTP 200 e carregou o painel no navegador. 24 combinações sem rolagem horizontal, com título único correto e seletor presente; menu móvel, fechamento ao navegar e filtro de testes (4 → 2 cartões) verificados; console sem erros/avisos. Não executado em celular físico. |
 | 2026-12-04 | WS-C | `$env:VITE_USE_FIXTURES='false'; pnpm dev --port 5175 --strictPort`; navegação com backend real | Servidor/broker e SSE conectados; seleção entre `central-01` e `central-sim` funcionando e preservada entre Painel e Histórico; títulos corretos e histórico carregado; console sem erros/avisos. Sem novos comandos na ESP32 nesta rodada. |
 | 2026-12-04 | WS-C | Revisão cruzada recebida: ensaio externo de `press 2` na ESP32 até o painel | CA-3 reportado pelo revisor em até 1,99 s (limite superior incluindo abertura da serial). Evidência recebida, não reexecutada nesta rodada de ajustes. |
+| 2026-12-04 | Integração | `main` após merge das três frentes: `uv run ruff check . ../tools`; `uv run pytest` (com `TEST_DATABASE_URL`) | ruff limpo; 44 testes passando |
+| 2026-12-04 | Integração | `frontend`: `pnpm lint` (Prettier + ESLint), `pnpm test`, `pnpm build` | Formatação ok; 0 avisos; 60 testes; build ok (JS 129 kB gzip) |
+| 2026-12-04 | Integração | `firmware`: `pio run -e debug -e release`; `pio check -e debug`; `tools/test_firmware_native.ps1` | Builds ok; cppcheck sem defeitos; 21 testes Unity |
+| 2026-12-04 | Integração | Painel do `main` (5176) + ESP32 real: `press 3` | Zona 3 "Alarme confirmado" no painel em ≤ 720 ms; sem e-mail por a zona já pertencer ao incidente aberto (regra de antirrepetição) |
+| 2026-12-04 | Integração | ESP32 real: `disarm; arm; press 1` | Incidente #3 fechado no desarme; incidente #4 aberto com zona 1; e-mail "Novo disparo: Zona 1" entregue; 0 mensagens rejeitadas |
