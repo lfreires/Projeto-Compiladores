@@ -73,3 +73,6 @@ O `cmd_id` (UUID) é gerado pelo painel, o que torna o POST idempotente. `cmd` n
 | 2026-12-04 | WS-A | Sem gateway conectado | CA-5: `PENDING` → `NO_RESPONSE` (`gateway_silent`) após 15 s |
 | 2026-12-04 | WS-A | Assinante novo no tópico `cmd` após vários comandos | CA-11: nenhuma mensagem retida |
 | 2026-12-04 | WS-A | `openapi.json` regenerado (v0.2.0) | Endpoints, respostas 200/201/404/409/422/503 e campos de `CommandOut` iguais ao README do contrato; **o painel precisa rodar `pnpm gen:api` na WS-C** |
+| 2026-12-04 | WS-A | Revisão cruzada, item 1: resposta do gateway antes do `commit` | Reproduzido (teste de publicador que responde na hora: resposta descartada no código antigo). Correção: grava e confirma antes de publicar; falha do broker remove o registro (503) |
+| 2026-12-04 | WS-A | Revisão cruzada, item 4: dois pedidos simultâneos com o mesmo `cmd_id` | Teste com barreira (os dois passam das verificações antes de gravar): o código antigo caía no caminho de 409; o corrigido devolve o mesmo comando ao perdedor, publicação única |
+| 2026-12-04 | WS-A | `uv run pytest tests/integration/test_commands_service.py` (com `TEST_DATABASE_URL`) | 14 passando |

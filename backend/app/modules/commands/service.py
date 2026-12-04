@@ -50,20 +50,25 @@ async def _pending_for(session: AsyncSession, device_id: str) -> Command | None:
                               Command.status.in_(PENDING_STATUSES)))
 
 
+def _same_request(existing: Command, device_id: str, type_: CommandType) -> tuple[Command, bool]:
+    """Mesmo cmd_id: devolve o comando existente se for o mesmo pedido (RF-19)."""
+    if existing.device_id != device_id or existing.type != type_:
+        raise CommandIdConflict(str(existing.cmd_id))
+    return existing, False
+
+
 async def create_command(session: AsyncSession, *, device_id: str, cmd_id: UUID,
                          type_: CommandType, requested_by: str, now: datetime,
                          topic: str, publish: Publisher) -> tuple[Command, bool]:
     """Cria e publica o comando. Devolve (comando, criado_agora).
 
-    Idempotente pelo cmd_id: repetir o mesmo pedido devolve o comando existente sem publicar de
-    novo (RF-19). O registro só é confirmado no banco depois que o broker aceitou a publicação.
+    O registro é confirmado no banco ANTES da publicação: a resposta do gateway pode chegar em
+    milissegundos, e a ingestão precisa encontrar o comando. Se o broker recusar a publicação,
+    o registro é removido e nada fica criado (503).
     """
     existing = await session.get(Command, cmd_id)
     if existing is not None:
-        if existing.device_id != device_id or existing.type != type_:
-            raise CommandIdConflict(str(cmd_id))
-        return existing, False
-
+        return _same_request(existing, device_id, type_)
     if await session.get(Device, device_id) is None:
         raise DeviceNotFound(device_id)
     pending = await _pending_for(session, device_id)
@@ -75,9 +80,14 @@ async def create_command(session: AsyncSession, *, device_id: str, cmd_id: UUID,
                       issued_at=now, expires_at=now + COMMAND_VALIDITY)
     session.add(command)
     try:
-        await session.flush()  # o índice único parcial barra uma corrida entre dois pedidos
+        await session.commit()
     except IntegrityError:
+        # Outro pedido venceu a corrida: o mesmo cmd_id (chave primária) ou outro pendente na
+        # mesma central (índice único parcial). Reconsulta para responder como se fosse sequencial.
         await session.rollback()
+        winner = await session.get(Command, cmd_id)
+        if winner is not None:
+            return _same_request(winner, device_id, type_)
         pending = await _pending_for(session, device_id)
         raise PendingCommandExists(pending.cmd_id if pending else cmd_id) from None
 
@@ -86,9 +96,9 @@ async def create_command(session: AsyncSession, *, device_id: str, cmd_id: UUID,
     try:
         await publish(topic, message.to_payload())
     except Exception as exc:
-        await session.rollback()
+        await session.delete(command)
+        await session.commit()
         raise BrokerUnavailable(str(exc)) from exc
-    await session.commit()
     log.info("comando %s %s publicado para %s", cmd_id, type_, device_id)
     return command, True
 
