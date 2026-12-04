@@ -159,3 +159,4 @@ Os gatilhos avançados (falhas, cenários simultâneos) são da FT-004 (P-07).
 | 2026-12-04 | WS-B | Broker parado 20 s; `press 3`, `zone 4 AL_DEG` durante a queda (1ª versão) | **Defeito:** conexão TLS bloqueou a tarefa >10 s → reset por TASK_WDT e perda dos 2 eventos. Corrigido limitando TCP a 3 s e TLS a 6 s; watchdog 15 s |
 | 2026-12-04 | WS-B | Mesmo ensaio após a correção | CA-8: `outbox=2` durante a queda, tentativas falham em 3 s, espera 8/16/30 s, entrega após religar, 0 duplicados, sem reset (`boot_id` 19 mantido) |
 | 2026-12-04 | WS-B | Console: `hang` | CA-10: reset por TASK_WDT ~15 s depois, reconexão em 3,6 s, backend com `reset_reason=TASK_WDT`, LWT do boot anterior seguido de `device_online` |
+| 2026-12-04 | WS-B | `pio check -e debug` (cppcheck: warning, style, performance, portability) | Sem defeitos; apenas sugestões `useStlAlgorithm`, suprimidas de propósito (estilo C do projeto) |
