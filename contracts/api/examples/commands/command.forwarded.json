@@ -1,0 +1,14 @@
+{
+  "cmd_id": "6f1c2b9e-3d4a-4b8e-9a51-2c7d8e9f0a12",
+  "device_id": "central-01",
+  "type": "ARM",
+  "status": "FORWARDED",
+  "terminal": false,
+  "reason": null,
+  "requested_by": "painel",
+  "issued_at": "2026-12-04T14:20:00.000Z",
+  "expires_at": "2026-12-04T14:20:15.000Z",
+  "forwarded_at": "2026-12-04T14:20:00.210Z",
+  "completed_at": null,
+  "central_state": null
+}

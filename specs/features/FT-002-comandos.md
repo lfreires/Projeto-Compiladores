@@ -2,9 +2,9 @@
 
 | Campo | Valor |
 |---|---|
-| Status | DRAFT → READY após aprovação desta spec e do contrato da API de comandos |
+| Status | DRAFT — aguardando aprovação desta spec e do contrato v0.2 para virar READY |
 | Requisitos | RF-13 (nenhum comando antigo após reboot), RF-18, RF-19, RF-20 (confirmação no painel; autenticação na FT-003) |
-| Contratos | MQTT v1 `cmd` e `cmd_result` (já aprovados) · API: endpoints de comandos (a acrescentar em `contracts/api`) |
+| Contratos | [MQTT v1](../../contracts/mqtt/README.md) `cmd` e `cmd_result` (motivos padronizados na seção 5.6) · [API v0.2 — Comandos](../../contracts/api/README.md#comandos-ft-002) e fixtures em `contracts/api/examples/commands/` |
 | Depende de | FT-001 |
 | Decisões | D-015 (validade 15 s), D-016 (sem relógio → recusa), D-017 (resposta simulada no console) |
 

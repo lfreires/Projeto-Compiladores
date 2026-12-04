@@ -116,6 +116,17 @@ Dois estágios distintos, conforme exigido (recebimento ≠ execução):
 | `RECEIVED` | `FORWARDED`, `EXPIRED`, `DUPLICATE`, `INVALID` | ESP32 (transporte) |
 | `COMPLETED` | `CONFIRMED`, `REFUSED`, `NO_RESPONSE` | Central (execução) |
 
+Motivos (`reason`) padronizados — campo opcional já previsto no schema:
+
+| `outcome` | `reason` | Quando |
+|---|---|---|
+| `INVALID` | `bad_payload` | Comando não segue o schema `perimeter.cmd/1` |
+| `INVALID` | `clock_not_synced` | Gateway ainda sem relógio NTP para conferir a validade (D-016) |
+| `EXPIRED` | `expired` | `expires_at` já passou ao chegar no gateway |
+| `DUPLICATE` | `duplicate` | `cmd_id` já recebido neste boot; nada é executado de novo |
+| `REFUSED` | definido pela central (debug: `debug_refused`) | Central recusou |
+| `NO_RESPONSE` | `central_silent` | Central não respondeu em 3 s após o repasse |
+
 ## 6. Segurança
 
 - TLS obrigatório (porta 8883); a ESP32 valida o certificado do broker pela CA.
