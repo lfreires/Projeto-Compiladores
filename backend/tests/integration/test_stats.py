@@ -45,8 +45,20 @@ def state(seq: int, when_degraded: bool, fault_zone: int | None, test: bool) -> 
              for z in range(1, 5)]
     return StateMessage.model_validate({
         "schema": "perimeter.state/1", "device_id": DEVICE, "boot_id": 1, "seq": seq,
-        "ts": None, "uptime_ms": seq, "origin": "debug", "test": test,
+        "ts": None, "uptime_ms": seq, "origin": "debug" if test else "fpga", "test": test,
         "central_state": "ARMADA", "degraded": when_degraded, "zones": zones})
+
+
+async def record_reports(factory, monkeypatch, reports) -> None:
+    """Retratos (minuto, condição ativa, teste): degradação da central e falha na zona 2."""
+    for seq, (minute, active, test) in enumerate(reports, start=1):
+        monkeypatch.setattr(handlers, "utcnow", lambda m=minute: START + timedelta(minutes=m))
+        async with factory() as session:
+            await handlers.handle_state(session, state(seq, active, 2 if active else None, test))
+
+
+# Caso da revisão: real ativo → teste inativo → real inativo.
+MIXED_REPORTS = [(0, False, False), (10, True, False), (20, False, True), (30, False, False)]
 
 
 @pytest.fixture
@@ -181,3 +193,36 @@ async def test_device_overview_still_reports_last_condition(history) -> None:
     async with history() as session:
         device = await session.get(Device, DEVICE)
         assert device.degraded is False
+
+
+# --- retratos de teste e reais misturados (D-024) --------------------------------------------
+
+@pytest.mark.parametrize(("reports", "without_tests", "with_tests"), [
+    (MIXED_REPORTS, 600, 600),
+    # real ativo → teste ativo → real ativo → real inativo: o trecho de teste não conta
+    ([(0, False, False), (10, True, False), (20, True, True), (30, True, False),
+      (40, False, False)], 1200, 1800),
+    # caminho inverso: teste ativo → real ativo → teste inativo → real inativo
+    ([(0, False, True), (10, True, True), (20, True, False), (30, False, True),
+      (40, False, False)], 600, 1200),
+], ids=["real-teste-real", "teste-no-meio", "inverso"])
+async def test_test_reports_never_extend_real_time(env, monkeypatch, reports, without_tests,
+                                                    with_tests) -> None:
+    await record_reports(env["factory"], monkeypatch, reports)
+    for minutes in (50, 60):  # depois do último retrato inativo, o tempo não cresce
+        end = START + timedelta(minutes=minutes)
+        clean = await stats(env["factory"], end=end)
+        full = await stats(env["factory"], end=end, include_test=True)
+        assert (clean.degraded_s, clean.by_zone[1].fault_s) == (without_tests, without_tests)
+        assert (full.degraded_s, full.by_zone[1].fault_s) == (with_tests, with_tests)
+
+
+async def test_switch_between_test_and_real_is_logged_only_while_active(env, monkeypatch) -> None:
+    await record_reports(env["factory"], monkeypatch, [
+        (0, False, False), (5, False, True), (10, True, True), (20, True, False),
+        (30, False, False)])
+    async with env["factory"]() as session:
+        rows = (await session.execute(
+            select(ConditionChange.active, ConditionChange.test)
+            .where(ConditionChange.condition == "degraded").order_by(ConditionChange.id))).all()
+    assert [tuple(r) for r in rows] == [(True, True), (True, False), (False, False)]

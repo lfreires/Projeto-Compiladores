@@ -29,6 +29,20 @@ def upgrade() -> None:
     )
     op.create_index('ix_condition_changes_lookup', 'condition_changes',
                     ['device_id', 'condition', 'zone', 'at'], unique=False)
+    # Condições já ativas antes desta versão ganham a marca inicial no último retrato que as
+    # confirmou. Não há como saber desde quando valiam: o histórico anterior não foi guardado.
+    op.execute("""
+        INSERT INTO condition_changes (device_id, zone, condition, active, test, at)
+        SELECT id, NULL, 'degraded', true, coalesce(state_test, false),
+               coalesce(state_received_at, last_seen_at, now())
+        FROM devices WHERE degraded
+    """)
+    op.execute("""
+        INSERT INTO condition_changes (device_id, zone, condition, active, test, at)
+        SELECT z.device_id, z.zone, 'fault', true, coalesce(d.state_test, false), z.updated_at
+        FROM zone_status z JOIN devices d ON d.id = z.device_id
+        WHERE z.fault
+    """)
 
 
 def downgrade() -> None:

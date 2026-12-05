@@ -115,19 +115,24 @@ async def _offline_seconds(session: AsyncSession, device_id: str, start: datetim
 async def _condition_seconds(session: AsyncSession, device_id: str, condition: str,
                              zone: int | None, start: datetime, end: datetime,
                              include_test: bool) -> int:
-    base = select(ConditionChange.active, ConditionChange.at).where(
+    """Segundos com a condição ativa. Sem testes, um trecho vindo de retrato de teste vale como
+    inativo: as linhas de teste não são apagadas, senão o fim de um trecho real se perderia."""
+    base = select(ConditionChange.active, ConditionChange.test, ConditionChange.at).where(
         ConditionChange.device_id == device_id, ConditionChange.condition == condition,
         ConditionChange.zone.is_(None) if zone is None else ConditionChange.zone == zone)
-    if not include_test:
-        base = base.where(ConditionChange.test.is_(False))
+
+    def counts(active: bool, test: bool) -> bool:
+        return active and (include_test or not test)
+
     before = await session.execute(base.where(ConditionChange.at < start)
                                    .order_by(ConditionChange.at.desc(), ConditionChange.id.desc())
                                    .limit(1))
     last = before.first()
     rows = await session.execute(base.where(ConditionChange.at >= start, ConditionChange.at < end)
                                  .order_by(ConditionChange.at, ConditionChange.id))
-    changes = [(at, active) for active, at in rows.all()]
-    return active_seconds(last is not None and last.active, changes, start, end)
+    changes = [(at, counts(active, test)) for active, test, at in rows.all()]
+    return active_seconds(last is not None and counts(last.active, last.test), changes, start,
+                          end)
 
 
 async def calcular_estatisticas(session: AsyncSession, *, device_id: str, zone: int | None,
