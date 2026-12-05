@@ -19,7 +19,7 @@ date-fns (pt-BR) · tipos gerados do OpenAPI (`openapi-typescript`) · pnpm.
 |---|---|---|
 | `/` | **Painel**: central, conexão, última atualização, incidente ativo, 4 zonas, eventos recentes | FT-001 |
 | `/historico` | **Histórico** de eventos com filtro "incluir testes" | FT-001 (lista), FT-005 (filtros) |
-| `/estatisticas` | Gráficos e indicadores | FT-005 |
+| `/estatisticas` | Estatísticas para admin e morador: central compartilhada com o painel, zona, 24 h / 7 dias / 30 dias ou intervalo livre no fuso do navegador; testes desligados por padrão com aviso de ocultos; indicadores, série no fuso da API e tabela por zona, sem recalcular métricas; SSE atualiza as consultas | FT-005 |
 | `/assistente` | Agente de IA (texto e voz) | FT-007 |
 | `/diagnostico` | Saúde do gateway (`diag`, motivo do reset, fila) | FT-004 |
 | `/configuracoes` | Contatos e canais de alerta | FT-006 |

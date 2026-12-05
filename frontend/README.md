@@ -1,6 +1,6 @@
 # Painel perimétrico
 
-Interface de acompanhamento da FT-001, comandos de arme/desarme da FT-002 e autenticação da FT-003: Login, Painel, Histórico e Auditoria. O estado exibido vem somente do overview reportado pela central. Pedidos de comando são acompanhados separadamente, até o resultado.
+Interface de acompanhamento da FT-001, comandos de arme/desarme da FT-002, autenticação da FT-003 e estatísticas da FT-005: Login, Painel, Histórico, Estatísticas e Auditoria. O estado exibido vem somente do overview reportado pela central. Pedidos de comando são acompanhados separadamente, até o resultado.
 
 ## Desenvolvimento
 
@@ -29,17 +29,27 @@ Cada clique confirmado prepara um UUID. Se a resposta se perder, o reenvio mant�
 
 Em fixtures, os comandos percorrem o ciclo localmente, sem rede. Use `?command=refuse` para recusa e `?command=silent` para ausência de confirmação; sem esse parâmetro, a central simulada confirma e disponibiliza um novo retrato. O histórico inicial e os resultados vêm dos exemplos `commands/` do contrato. O cenário `?fixture=offline` mantém os controles indisponíveis.
 
+## Estatísticas e Histórico
+
+Estatísticas abre para admin e morador, com a mesma central do Painel. A seleção fica em `device_id` na URL. Zona, período e inclusão de testes consultam `/api/stats`; contagens, proporções, tempos, série e posições vêm prontos da API. O painel apenas formata porcentagens, durações e datas. Testes começam excluídos; quando há somente disparos de teste, o aviso oferece incluí-los.
+
+Os atalhos de 24 h, 7 dias (padrão) e 30 dias usam janelas móveis, atualizadas em cada consulta, preservando milissegundos para incluir eventos recebidos no mesmo segundo. O intervalo livre usa início e fim no fuso do navegador, enviados em ISO com fuso. Erros 422 aparecem no formulário. O gráfico respeita `bucket` e `timezone` da resposta e oferece todos os intervalos em tabela, inclusive os zerados. A tabela por zona permite rolagem horizontal no celular. Avisos SSE de evento, estado e conexão invalidam todas as consultas de estatísticas da central; os números não são somados localmente.
+
+O Histórico mantém central, zona, tipo, período e inclusão de testes na URL. Um link com intervalo livre preserva as datas exatas; atalhos representam períodos relativos ao instante da consulta. São exibidos até 50 eventos, ordenados pelo recebimento mais recente, com início inclusivo e fim exclusivo. A chave de testes mantém o padrão já existente do Histórico (incluídos).
+
+Em demonstração, Estatísticas usa os exemplos fixos do contrato: `stats.week.json` por padrão, `stats.zone.json` para zona 1 e `stats.only_test.json` para um intervalo de 24 h sem testes (este cenário tem precedência). Os filtros escolhem esses exemplos, sem recalcular seus números. A tela informa o período, a zona e a inclusão de testes efetivamente descritos no exemplo; por isso podem diferir dos controles. Os demais filtros não geram novas métricas simuladas. Já o Histórico aplica os filtros localmente sobre `events.list.json`, usando `received_at`. Esses exemplos não demonstram a atualização de estatísticas por um disparo real.
+
 ## Organização
 
 A sessão real usa somente o cookie HttpOnly da API, enviado com `credentials: 'same-origin'` pelo proxy do Vite. O painel não guarda token nem senha. `useMe()` fornece o usuário; rotas de dados só montam após a verificação. Um 401 fora do login limpa o cache e volta ao login, preservando apenas um destino interno seguro. O botão Sair funciona no cabeçalho desktop e no menu móvel, e só limpa o cache após o logout no servidor. Se o servidor não confirmar a saída, aparece uma falha com opção de tentar novamente. A preferência de tema é o único uso de `localStorage`.
 
 - `src/api/schema.d.ts`: tipos gerados do OpenAPI, sem edição manual.
 - `src/api/client.ts`: transporte HTTP e fixtures, com filtros iguais aos da API.
-- `src/api/queries.ts`: consultas e mutação de comandos; overview a cada 15 segundos e comando pendente a cada 2 segundos, como reserva ao SSE.
+- `src/api/queries.ts`: consultas com chaves que incluem todos os filtros e mutação de comandos; overview a cada 15 segundos e comando pendente a cada 2 segundos, como reserva ao SSE.
 - `src/api/live.ts`: avisos SSE invalidam os dados da central; reconexões recuperam consultas que possam ter perdido avisos.
 - `src/lib/domain.ts`: rótulos, tons e ícones de todos os estados e eventos, com apresentação explícita para valores desconhecidos.
 - `src/lib/zones.ts`: nomes das zonas e dos sensores A/B.
-- `src/features/`: telas de acompanhamento e histórico; sem acesso direto a `fetch`.
+- `src/features/`: telas de acompanhamento, histórico e estatísticas; sem acesso direto a `fetch`.
 - `src/app/`: layout e navegação, com seleção da central compartilhada entre as telas. Cada tela fornece seu próprio título e descrição ao `PageHeading`.
 
 O tema escuro é o padrão. A preferência é salva neste navegador. A navegação lateral aparece a partir de 1024 px; em telas menores, o menu fica no cabeçalho. A grade de zonas usa uma, duas ou quatro colunas. No celular, eventos aparecem em cartões.
@@ -47,6 +57,8 @@ O tema escuro é o padrão. A preferência é salva neste navegador. A navegaç�
 Tailwind v4, TanStack Query, React Router, lucide e date-fns seguem a stack definida. Os componentes Button, Skeleton e AlertDialog foram obtidos pela CLI do shadcn/ui. Base UI, `class-variance-authority`, `cn`, Geist e os estilos `shadcn`/`tw-animate-css` são dependências desses componentes e do tema gerado pela CLI.
 
 Input e Label usam os componentes do mesmo registry oficial `base-nova`, sem dependências adicionais. O conteúdo foi obtido diretamente do registry após timeout da CLI.
+
+Chart usa o mesmo registry oficial e adiciona apenas Recharts 3.8.0 e suas dependências transitivas. A rota de Estatísticas carrega o gráfico sob demanda. As barras mostram o total e, ao lado, quantos desses disparos foram degradados.
 
 Prettier padroniza o código com largura de referência de 100 colunas, aspas simples e sem ponto e vírgula. Use `pnpm format` para aplicar e `pnpm format:check` para conferir; `pnpm lint` também verifica a formatação. O schema gerado e o lockfile são preservados pelas ferramentas que os geram. `shadcn`, `tailwindcss` e `@tailwindcss/vite` ficam em `devDependencies`, pois participam da geração e do build.
 
@@ -63,4 +75,6 @@ Vitest cobre estados, eventos, sensores, cenários de fixtures, filtros, falhas 
 
 Vitest também cobre sessão revogada e limpeza do cache, destinos internos seguros após login, login 401/429, senha no desarme (403/429), reenvio sem guardar credencial, papéis nos menus e na Auditoria, logout e expiração detectada pelo erro do SSE. A inspeção da FT-003 inclui Login, diálogo com senha e Auditoria nas mesmas larguras e temas.
 
-As evidências de execução ficam nas tabelas das specs FT-001, FT-002 e FT-003. A validação com simulador e as medições ponta a ponta exigem integração com o backend; o LWT e os ensaios físicos da ESP32 exigem hardware. Testes isolados do frontend não demonstram esses critérios.
+Vitest cobre também parâmetros da API v0.4, intervalo com fuso, precisão de milissegundos nas janelas móveis, chave padrão de testes, aviso de ocultos e seu botão, proporção nula, durações, série horária/diária, filtros compartilháveis e invalidação de estatísticas pelo SSE. A inspeção da FT-005 inclui Estatísticas e Histórico em 375 px e 1440 px nos dois temas, tabela alternativa do gráfico e comparação com API real e simulador (CA-6, CA-7 e CA-8).
+
+As evidências de execução ficam nas tabelas das specs FT-001, FT-002, FT-003 e FT-005. A validação com simulador e as medições ponta a ponta exigem integração com o backend; o LWT e os ensaios físicos da ESP32 exigem hardware. Testes isolados do frontend não demonstram esses critérios.
