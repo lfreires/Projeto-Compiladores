@@ -71,7 +71,8 @@ void retry_pending_publish() {
 void print_status() {
   Serial.printf("central=%s degraded=%d\n", central_state_name(report.central), report.degraded);
   for (uint8_t i = 0; i < ZONE_COUNT; ++i) {
-    Serial.printf("  zona %u: %s\n", i + 1, zone_state_name(report.zones[i].state));
+    Serial.printf("  zona %u: %s%s\n", i + 1, zone_state_name(report.zones[i].state),
+                  report.zones[i].fault ? " (falha)" : "");
   }
   const GatewayStatus gw = gateway_status();
   Serial.printf("mqtt=%s boot_id=%lu seq=%lu outbox=%u dropped=%lu reconnects=%lu\n",
@@ -91,6 +92,12 @@ void print_help() {
       "  arm                    central ARMADA, zonas VIGIA\n"
       "  disarm                 central DESARMADA, zonas MONITORA\n"
       "  degraded on|off        sinal MODO_DEGRADADO\n"
+      "Cenarios (FT-004):\n"
+      "  fault <1-4> on|off     falha da zona (gera evento fault)\n"
+      "  isolate <1-4> [off]    zona ISOLADA (ou volta ao repouso)\n"
+      "  scenario simultaneous  zonas 1 e 2 em AL_NORMAL no mesmo retrato\n"
+      "  scenario degraded <z>  zona em AL_DEG (alarme degradado)\n"
+      "  recover                sem falhas nem isolamentos, zonas em repouso\n"
       "  reply accept|refuse|silent  resposta da central simulada aos comandos\n"
       "  hang                   trava a tarefa gateway (teste do watchdog)\n"
       "  status | help");
@@ -113,6 +120,65 @@ bool parse_zone(const char* text, uint8_t* zone) {
   const long value = text ? strtol(text, nullptr, 10) : 0;
   if (value < 1 || value > ZONE_COUNT) return false;
   *zone = static_cast<uint8_t>(value);
+  return true;
+}
+
+bool parse_on_off(const char* text, bool* value) {
+  if (text == nullptr) return false;
+  if (strcmp(text, "on") == 0) {
+    *value = true;
+  } else if (strcmp(text, "off") == 0) {
+    *value = false;
+  } else {
+    return false;
+  }
+  return true;
+}
+
+// Estado de repouso de uma zona para o estado atual da central (desarmada → MONITORA).
+ZoneState resting_state() {
+  return report.central == CentralState::Desarmada ? ZoneState::Monitora : ZoneState::Vigia;
+}
+
+// MODO_DEGRADADO simulado: alguma zona isolada, degradada ou em falha (FT-004).
+void refresh_degraded() {
+  bool degraded = false;
+  for (const ZoneReport& zone : report.zones) {
+    degraded = degraded || zone.deg || zone.fault || zone.state == ZoneState::Isolada;
+  }
+  report.degraded = degraded;
+}
+
+// Troca o estado da zona mantendo a falha, que é independente do estado (sinal F_Z).
+void set_zone_keeping_fault(uint8_t zone, ZoneState state) {
+  const bool fault = report.zones[zone - 1].fault;
+  report.zones[zone - 1] = fixture_zone(state);
+  report.zones[zone - 1].fault = fault;
+}
+
+// Cenários da FT-004 (D-026). Devolve false se a linha não for um cenário válido.
+bool run_scenario(const char* cmd, const char* arg1, const char* arg2) {
+  uint8_t zone = 0;
+  bool on = true;
+  if (strcmp(cmd, "fault") == 0 && parse_zone(arg1, &zone) && parse_on_off(arg2, &on)) {
+    report.zones[zone - 1].fault = on;
+  } else if (strcmp(cmd, "isolate") == 0 && parse_zone(arg1, &zone) &&
+             (arg2 == nullptr || parse_on_off(arg2, &on))) {
+    set_zone_keeping_fault(zone, on ? ZoneState::Isolada : resting_state());
+  } else if (strcmp(cmd, "scenario") == 0 && arg1 != nullptr &&
+             strcmp(arg1, "simultaneous") == 0) {
+    set_zone_keeping_fault(1, ZoneState::AlNormal);
+    set_zone_keeping_fault(2, ZoneState::AlNormal);
+  } else if (strcmp(cmd, "scenario") == 0 && arg1 != nullptr && strcmp(arg1, "degraded") == 0 &&
+             parse_zone(arg2, &zone)) {
+    set_zone_keeping_fault(zone, ZoneState::AlDeg);
+  } else if (strcmp(cmd, "recover") == 0) {
+    set_all_zones(resting_state());
+  } else {
+    return false;
+  }
+  refresh_degraded();
+  publish("debug_scenario");
   return true;
 }
 
@@ -154,6 +220,8 @@ void execute(char* text) {
     Serial.printf("central respondera: %s\n", arg1);
   } else if (strcmp(cmd, "hang") == 0) {
     gateway_request_hang();
+  } else if (run_scenario(cmd, arg1, arg2)) {
+    // cenário já publicou o retrato
   } else if (strcmp(cmd, "status") == 0) {
     print_status();
   } else if (strcmp(cmd, "help") == 0) {

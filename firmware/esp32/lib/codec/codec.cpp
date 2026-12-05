@@ -48,6 +48,11 @@ size_t codec_encode_event(const MessageMeta& meta, const CentralReport& report, 
     doc["type"] = "zone_state_changed";
     doc["zone"] = change.zone;
     doc["zone_state"] = zone_state_name(report.zones[change.zone - 1].state);
+  } else if (change.kind == ChangeKind::Fault) {
+    doc["type"] = "fault";
+    doc["zone"] = change.zone;
+    doc["fault_code"] = FAULT_CODE_ZONE;
+    doc["fault_active"] = change.active;
   } else {
     doc["type"] = "central_state_changed";
   }
