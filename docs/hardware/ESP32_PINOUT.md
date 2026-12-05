@@ -11,10 +11,10 @@ Modelo exato do DevKit (30 ou 38 pinos) e do chip: confirmar ao conectar a placa
 | 25 | Botão Z3 (debug) | Entrada, pull-up interno | E1 | |
 | 26 | Botão Z4 (debug) | Entrada, pull-up interno | E1 | |
 | 2 | LED de status | Saída | E1 | LED da placa na maioria dos DevKits; pino de strapping, seguro como saída após o boot |
-| 16 / 17 | UART2 RX / TX para a Basys 3 | — | E2 (reservado) | Depende de P-02 |
-| 4 | `HEARTBEAT` para o FPGA | Saída | E2 (reservado) | Depende de P-02 |
-| 34 | `MODO_DEGRADADO` do FPGA | Entrada | E2 (reservado) | Só entrada, sem pull-up interno (ok: sinal ativo do FPGA) |
-| EN | Reset externo pelo FPGA | — | E2 (reservado) | Via transistor/coletor aberto; nunca ligar saída direto |
+| 16 / 17 | UART2 RX / TX com a Basys 3 | Entrada / saída | E2 (firmware pronto, FT-009) | 115200 8N1 ([contrato](../../contracts/fpga/README.md), D-027) |
+| 4 | `HEARTBEAT` para o FPGA | Saída | E2 (firmware pronto, FT-009) | Alterna a cada 250 ms |
+| 34 | `MODO_DEGRADADO` do FPGA | Entrada | E2 (firmware pronto, FT-009) | Só entrada, sem pull-up interno (ok: sinal ativo do FPGA) |
+| EN | Reset externo pelo FPGA | — | E2 (só hardware) | Via transistor/coletor aberto; nunca ligar saída direto |
 
 ## Pinos a evitar
 

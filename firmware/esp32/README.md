@@ -16,7 +16,7 @@ Pinagem: [`docs/hardware/ESP32_PINOUT.md`](../../docs/hardware/ESP32_PINOUT.md).
 | Ambiente | Conteúdo | Comando |
 |---|---|---|
 | `debug` (padrão) | Com Debug Source (4 botões + console); eventos marcados como teste | `pio run -e debug -t upload` |
-| `release` | Sem Debug Source; aguarda a origem FPGA (FT-009) | `pio run -e release` |
+| `release` | Sem Debug Source; origem real: a Basys 3 pela UART2 + GPIOs ([contrato](../../contracts/fpga/README.md), FT-009) | `pio run -e release` |
 | `native` | Testes unitários dos módulos puros no PC | `pio test -e native` (Linux) · `tools/test_firmware_native.ps1` (Windows) |
 
 Monitor serial: `pio device monitor` (115200 baud). Análise estática: `pio check -e debug`.

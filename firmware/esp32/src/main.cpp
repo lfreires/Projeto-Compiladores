@@ -9,6 +9,8 @@
 
 #ifdef DEBUG_SOURCE
 #include "debug_source.h"
+#else
+#include "fpga_source.h"
 #endif
 
 void setup() {
@@ -24,7 +26,7 @@ void setup() {
 #ifdef DEBUG_SOURCE
   debug_source_start();
 #else
-  // Build de produção: a origem real (FPGA, FT-009) entra aqui.
+  fpga_source_start();  // build de produção: a central real na Basys 3 (FT-009)
 #endif
 
   vTaskDelete(nullptr);  // encerra o loopTask do Arduino: tudo roda nas tarefas acima
