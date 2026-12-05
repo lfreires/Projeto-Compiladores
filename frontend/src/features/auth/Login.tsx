@@ -27,16 +27,14 @@ export function Login() {
     if (submitting.current) return
     const form = event.currentTarget
     const username = (form.elements.namedItem('username') as HTMLInputElement).value.trim()
-    let secret = password.current?.value ?? ''
+    const secret = password.current?.value ?? ''
     if (!username || !secret) return
     submitting.current = true
     setPending(true)
     setError(null)
     if (password.current) password.current.value = ''
     try {
-      const result = enter(username, secret)
-      secret = ''
-      await result
+      await enter(username, secret)
       setDestination(safeNext(params.get('next')))
     } catch (failure) {
       setError(loginErrorMessage(failure))

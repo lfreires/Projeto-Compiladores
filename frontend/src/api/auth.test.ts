@@ -181,7 +181,7 @@ describe('fixtures autenticadas', () => {
 })
 
 describe('credencial efêmera no desarme', () => {
-  it('exige a senha de novo após falha de rede, mantém cmd_id e apaga a senha do corpo transitório', async () => {
+  it('exige a senha de novo após falha de rede, mantém cmd_id e deixa o pedido armazenado sem senha', async () => {
     const attempt = commandAttempt('central-01', 'DISARM', true)
     const bodies: string[] = []
     const send = vi.fn().mockImplementation(async (_id, body) => {
@@ -196,7 +196,9 @@ describe('credencial efêmera no desarme', () => {
     expect(sent.map((body) => body.cmd_id)).toEqual([attempt.body.cmd_id, attempt.body.cmd_id])
     expect(sent.map((body) => body.password)).toEqual(['primeira', 'segunda'])
     expect(attempt.body).not.toHaveProperty('password')
-    send.mock.calls.forEach((call) => expect(call[1]).not.toHaveProperty('password'))
+    expect(send.mock.calls[0][1]).not.toBe(attempt.body)
+    expect(send.mock.calls[1][1]).not.toBe(attempt.body)
+    expect(send.mock.calls[0][1]).not.toBe(send.mock.calls[1][1])
   })
 })
 

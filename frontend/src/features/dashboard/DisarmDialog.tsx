@@ -22,6 +22,7 @@ export function DisarmDialog({
   pending,
   retry,
   error,
+  clearError,
   confirm,
 }: {
   deviceId: string
@@ -29,6 +30,7 @@ export function DisarmDialog({
   pending: boolean
   retry: boolean
   error: Error | null
+  clearError: () => void
   confirm: (password: string) => Promise<boolean>
 }) {
   const [open, setOpen] = useState(false)
@@ -37,18 +39,20 @@ export function DisarmDialog({
   function changeOpen(value: boolean) {
     if (pending) return
     if (password.current) password.current.value = ''
+    clearError()
     setOpen(value)
   }
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (sending.current || disabled || !password.current?.value) return
     sending.current = true
-    let secret = password.current.value
+    const secret = password.current.value
     password.current.value = ''
     try {
-      const result = confirm(secret)
-      secret = ''
-      if (await result) setOpen(false)
+      if (await confirm(secret)) {
+        clearError()
+        setOpen(false)
+      }
     } finally {
       sending.current = false
     }

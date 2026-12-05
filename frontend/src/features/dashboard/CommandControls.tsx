@@ -34,6 +34,9 @@ export function CommandControls({
             pending={control.mutation.isPending}
             retry={control.retryAvailable}
             error={control.mutation.error}
+            clearError={() => {
+              if (!control.retryAvailable) control.mutation.reset()
+            }}
             confirm={(password) =>
               control.retryAvailable ? control.retry(password) : control.start(true, password)
             }

@@ -11,12 +11,12 @@ import {
   getAudit,
   login,
   logout,
-  ApiError,
   type Command,
   type EventFilters,
 } from './client'
 import { submitCommandAttempt, type CommandAttempt } from './commandAttempt'
 import { expireSession, resumeSession, sessionGeneration, sessionRevoked } from './session'
+import { queryDefaults } from './queryDefaults'
 
 export const OVERVIEW_INTERVAL = 15_000
 export const COMMAND_INTERVAL = 2_000
@@ -38,19 +38,18 @@ export const meOptions = () =>
     staleTime: 5_000,
   })
 export const useMe = () => useQuery(meOptions())
-export const useAudit = (limit = 50) =>
-  useQuery({
+export const auditOptions = (limit = 50) =>
+  queryOptions({
     queryKey: queryKeys.audit(limit),
     queryFn: ({ signal }) => getAudit(limit, signal),
-    retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 1,
+    retry: queryDefaults.retry,
   })
+export const useAudit = (limit = 50) => useQuery(auditOptions(limit))
 export function useLogin() {
   const client = useQueryClient()
   // Credenciais não passam pelo cache de mutações.
   return async (username: string, password: string) => {
-    const result = login(username, password)
-    password = ''
-    const user = await result
+    const user = await login(username, password)
     await client.cancelQueries()
     client.clear()
     client.setQueryData(queryKeys.me, user)

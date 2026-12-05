@@ -27,9 +27,5 @@ export async function submitCommandAttempt(
   if (attempt.body.type === 'DISARM' && !password)
     throw new Error('Informe sua senha para desarmar.')
   const body = { ...attempt.body, ...(attempt.body.type === 'DISARM' ? { password } : {}) }
-  try {
-    return await send(attempt.deviceId, body)
-  } finally {
-    delete body.password
-  }
+  return send(attempt.deviceId, body)
 }
