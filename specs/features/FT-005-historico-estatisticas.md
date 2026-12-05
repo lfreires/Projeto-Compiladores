@@ -44,11 +44,11 @@ Cada número tem a consulta SQL equivalente em [STATISTICS.md](../../docs/archit
   intervalo e tabela/gráfico por zona; filtros de zona, tipo e período no **Histórico**.
 
 ## Critérios de aceitação
-- [ ] CA-1 Com um histórico conhecido, `GET /api/stats` devolve disparos, degradados, proporção, tempos e série iguais aos calculados à mão (teste de integração).
-- [ ] CA-2 Cada número confere com a consulta SQL documentada em STATISTICS.md, rodada no banco local.
-- [ ] CA-3 Sem `include_test`, incidentes e viradas de teste ficam de fora e `hidden_test_triggers` informa quantos disparos foram ocultados; com `include_test=true`, entram.
-- [ ] CA-4 Degradação ou falha que só muda no retrato `state` gera uma linha em `condition_changes`; retrato igual não gera.
-- [ ] CA-5 Período inválido → 422; central inexistente → 404; rota sem sessão → 401.
+- [x] CA-1 Com um histórico conhecido, `GET /api/stats` devolve disparos, degradados, proporção, tempos e série iguais aos calculados à mão (teste de integração).
+- [x] CA-2 Cada número confere com a consulta SQL documentada em STATISTICS.md, rodada no banco local.
+- [x] CA-3 Sem `include_test`, incidentes e viradas de teste ficam de fora e `hidden_test_triggers` informa quantos disparos foram ocultados; com `include_test=true`, entram.
+- [x] CA-4 Degradação ou falha que só muda no retrato `state` gera uma linha em `condition_changes`; retrato igual não gera.
+- [x] CA-5 Período inválido → 422; central inexistente → 404; rota sem sessão → 401.
 - [ ] CA-6 O painel mostra as estatísticas da central escolhida, troca de período e de zona sem recarregar e avisa quando só há dados de teste, com atalho para incluí-los.
 - [ ] CA-7 O Histórico filtra por zona, tipo e período, e o resultado bate com a API.
 - [ ] CA-8 Com o simulador, um disparo novo aparece nas estatísticas do dia (com "Incluir testes") após o aviso SSE, sem recarregar.
@@ -56,3 +56,7 @@ Cada número tem a consulta SQL equivalente em [STATISTICS.md](../../docs/archit
 ## Evidências
 | Data | Frente | Comando / procedimento | Resultado |
 |---|---|---|---|
+| 2026-12-05 | WS-A | `uv run ruff check . ../tools`; `uv run pytest` com `TEST_DATABASE_URL` | ruff limpo; 167 testes. Novos: tempo ativo e intervalos hora/dia no fuso de São Paulo (unitários), fixtures `stats/`, `/api/stats` protegido (401) e 11 de integração |
+| 2026-12-05 | WS-A | Integração (`tests/integration/test_stats.py`), histórico de dois dias montado à mão | CA-1: 3 disparos, 1 degradado (0,3333), por zona 2/1/1/0, `top_zones` [1, 2, 3], degradado 2 h, zona 2 em falha 6 h, offline 1,5 h, 48 intervalos por hora · CA-3: sem testes 1 disparo oculto; com testes 4 disparos e 3 h degradado · CA-4: só viradas geram linha, com `test` do retrato · CA-5: 404, 422 (invertido, sem fuso, > 366 dias) · filtro de zona mantém tempos da central · `end` futuro não soma tempo |
+| 2026-12-05 | WS-A | Migração `0004` no Docker (`alembic upgrade` na subida); `alembic upgrade/downgrade/check` em banco descartável | Upgrade 0003 → 0004 aplicado; ida e volta sem erro; modelos e migração sem diferença |
+| 2026-12-05 | WS-A | CA-2 com dados reais: ESP32 `degraded on`, `press 2`, `degraded off`, `disarm`, `arm`; script compara `GET /api/stats` (24 h) com as consultas de STATISTICS.md via asyncpg | Iguais com e sem testes: sem testes 0 disparos e 1 oculto; com testes 1 disparo degradado, `top_zones` [1, 2], `degraded_s` 26, `offline_s` 54715 (madrugada com a placa desligada) |
