@@ -17,13 +17,16 @@ backend/app/
     ├── devices/             estado conhecido da central e das zonas + frescor; API
     ├── events/              histórico imutável; API
     ├── incidents/           regras puras (rules.py) + aplicação (service.py); API
-    └── notifications/       montagem e envio do alerta, registro único por alerta
+    ├── notifications/       montagem e envio do alerta, registro único por alerta
+    └── stats/               consultar_eventos e calcular_estatisticas (FT-005); viradas de condição
 ```
 
 Regra de dependência: `ingest` orquestra os demais; `devices`, `events`, `incidents` e
 `notifications` não se importam entre si, exceto modelos de leitura para a API.
 `auth` é usado pelas rotas de todos os módulos (dependência `current_user`), mas não importa nenhum deles.
-Módulos futuros: `stats` (FT-005), `assistant` (FT-007).
+`stats` só lê `events`, `incidents` e `condition_changes`; `ingest` grava as viradas de condição.
+Módulo futuro: `assistant` (FT-007), que chamará as funções de `stats`.
+Consultas SQL equivalentes a cada estatística: [STATISTICS.md](STATISTICS.md).
 
 ## 2. Ingestão
 

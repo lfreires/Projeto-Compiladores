@@ -29,6 +29,7 @@ from app.modules.devices.router import router as devices_router
 from app.modules.events.router import router as events_router
 from app.modules.incidents.router import router as incidents_router
 from app.modules.ingest.mqtt_listener import MqttListener
+from app.modules.stats.router import router as stats_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -66,7 +67,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             await task
 
 
-app = FastAPI(title="Sistema Perimétrico — API", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="Sistema Perimétrico — API", version="0.4.0", lifespan=lifespan)
 app.add_middleware(SessionCookieRenewal)
 app.include_router(auth_router)
 # Tudo abaixo exige sessão (FT-003); papéis são conferidos dentro de cada rota.
@@ -75,6 +76,7 @@ app.include_router(devices_router, dependencies=_logged_in)
 app.include_router(events_router, dependencies=_logged_in)
 app.include_router(incidents_router, dependencies=_logged_in)
 app.include_router(commands_router, dependencies=_logged_in)
+app.include_router(stats_router, dependencies=_logged_in)
 
 
 # Campos de cada erro de validação devolvidos ao cliente. Ficam de fora `input` e `ctx`, que

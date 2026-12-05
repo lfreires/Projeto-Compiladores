@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Sistema Perimétrico — API",
-    "version": "0.3.0"
+    "version": "0.4.0"
   },
   "paths": {
     "/api/auth/login": {
@@ -227,6 +227,7 @@
           "events"
         ],
         "summary": "List Events",
+        "description": "consultar_eventos (RF-31): histórico filtrável, mais recente primeiro.",
         "operationId": "list_events_api_events_get",
         "parameters": [
           {
@@ -244,6 +245,78 @@
               ],
               "title": "Device Id"
             }
+          },
+          {
+            "name": "zone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 4,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Zone"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/EventType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "received_at >= start",
+              "title": "Start"
+            },
+            "description": "received_at >= start"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "received_at < end",
+              "title": "End"
+            },
+            "description": "received_at < end"
           },
           {
             "name": "include_test",
@@ -557,6 +630,107 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/stats": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Get Stats",
+        "description": "calcular_estatisticas (RF-31): disparos, degradação, falha e offline no período.",
+        "operationId": "get_stats_api_stats_get",
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Device Id"
+            }
+          },
+          {
+            "name": "zone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 4,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Zone"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "name": "include_test",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Test"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Central inexistente"
+          },
+          "422": {
+            "description": "Período inválido"
           }
         }
       }
@@ -1189,6 +1363,17 @@
         ],
         "title": "EventOut"
       },
+      "EventType": {
+        "type": "string",
+        "enum": [
+          "zone_state_changed",
+          "central_state_changed",
+          "fault",
+          "device_online",
+          "device_offline"
+        ],
+        "title": "EventType"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1295,6 +1480,159 @@
           "password"
         ],
         "title": "LoginIn"
+      },
+      "StatsBucket": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start",
+            "description": "Início do intervalo (hora ou dia no fuso de São Paulo)"
+          },
+          "triggers": {
+            "type": "integer",
+            "title": "Triggers"
+          },
+          "degraded_triggers": {
+            "type": "integer",
+            "title": "Degraded Triggers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "triggers",
+          "degraded_triggers"
+        ],
+        "title": "StatsBucket"
+      },
+      "StatsOut": {
+        "properties": {
+          "device_id": {
+            "type": "string",
+            "title": "Device Id"
+          },
+          "zone": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone",
+            "description": "Zona filtrada, ou null para todas"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "include_test": {
+            "type": "boolean",
+            "title": "Include Test"
+          },
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "hour",
+              "day"
+            ],
+            "title": "Bucket",
+            "description": "hour até 48 h de período; day acima"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "description": "Fuso das fronteiras dos intervalos"
+          },
+          "triggers": {
+            "type": "integer",
+            "title": "Triggers",
+            "description": "Disparos: incidentes abertos no período (D-023)"
+          },
+          "degraded_triggers": {
+            "type": "integer",
+            "title": "Degraded Triggers"
+          },
+          "degraded_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Degraded Ratio",
+            "description": "degraded_triggers / triggers; null sem disparos"
+          },
+          "degraded_s": {
+            "type": "integer",
+            "title": "Degraded S",
+            "description": "Segundos com a central em modo degradado (ignora zone)"
+          },
+          "offline_s": {
+            "type": "integer",
+            "title": "Offline S",
+            "description": "Segundos com a central offline (ignora zone e include_test)"
+          },
+          "by_zone": {
+            "items": {
+              "$ref": "#/components/schemas/ZoneStats"
+            },
+            "type": "array",
+            "title": "By Zone",
+            "description": "Quatro zonas, ou só a filtrada"
+          },
+          "top_zones": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Top Zones",
+            "description": "Zonas com disparos, da mais frequente; empate: menor"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/StatsBucket"
+            },
+            "type": "array",
+            "title": "Series",
+            "description": "Todos os intervalos do período, inclusive zerados"
+          },
+          "hidden_test_triggers": {
+            "type": "integer",
+            "title": "Hidden Test Triggers",
+            "description": "Disparos de teste deixados de fora (0 quando include_test=true)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "device_id",
+          "zone",
+          "start",
+          "end",
+          "include_test",
+          "bucket",
+          "timezone",
+          "triggers",
+          "degraded_triggers",
+          "degraded_ratio",
+          "degraded_s",
+          "offline_s",
+          "by_zone",
+          "top_zones",
+          "series",
+          "hidden_test_triggers"
+        ],
+        "title": "StatsOut"
       },
       "TooManyAttempts": {
         "properties": {
@@ -1439,6 +1777,39 @@
           "updated_at"
         ],
         "title": "ZoneOut"
+      },
+      "ZoneStats": {
+        "properties": {
+          "zone": {
+            "type": "integer",
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Zone"
+          },
+          "triggers": {
+            "type": "integer",
+            "title": "Triggers",
+            "description": "Disparos (incidentes) que incluíram a zona"
+          },
+          "degraded_triggers": {
+            "type": "integer",
+            "title": "Degraded Triggers",
+            "description": "Desses, quantos foram degradados"
+          },
+          "fault_s": {
+            "type": "integer",
+            "title": "Fault S",
+            "description": "Segundos com a zona em falha no período"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zone",
+          "triggers",
+          "degraded_triggers",
+          "fault_s"
+        ],
+        "title": "ZoneStats"
       }
     }
   }

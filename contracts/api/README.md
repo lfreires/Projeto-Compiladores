@@ -1,6 +1,6 @@
-# Contrato da API (REST + SSE) — v0.3
+# Contrato da API (REST + SSE) — v0.4
 
-**Status:** v0.3 = FT-001 + comandos (FT-002) + autenticação (FT-003) · **Especificação formal:** [`openapi.json`](openapi.json) · **Exemplos/fixtures:** [`examples/`](examples/)
+**Status:** v0.4 = FT-001 + comandos (FT-002) + autenticação (FT-003) + histórico e estatísticas (FT-005) · **Especificação formal:** [`openapi.json`](openapi.json) · **Exemplos/fixtures:** [`examples/`](examples/)
 
 Consumido pelo painel React. O `openapi.json` é **gerado pelo backend** e versionado como contrato:
 mudanças nele exigem coordenação (regra R2 de `docs/engineering/ENGINEERING_GUIDELINES.md`) e regeneração dos tipos do front.
@@ -20,7 +20,7 @@ Base: `/api`. Desde a v0.3 todas as rotas exigem sessão, exceto `health`, `auth
 | `GET /api/health` | `{status, mqtt_connected, rejected_messages}` | Indicador "backend ↔ broker" |
 | `GET /api/devices` | `DeviceOverview[]` | Seleção da central e painel |
 | `GET /api/devices/{id}` | `DeviceOverview` (404 se não existe) | Painel |
-| `GET /api/events?device_id=&include_test=true&limit=50` | `EventOut[]` (mais recente primeiro; `limit` ≤ 500) | Eventos recentes e histórico |
+| `GET /api/events?device_id=&zone=&type=&start=&end=&include_test=true&limit=50` | `EventOut[]` (mais recente primeiro; `limit` ≤ 500). Filtros opcionais desde a v0.4: `zone` 1–4, `type` (ver `EventOut.type`), `received_at` em [`start`, `end`) | Eventos recentes e histórico |
 | `GET /api/incidents?device_id=&include_test=true&limit=20` | `IncidentOut[]` (mais recente primeiro) | Histórico de disparos |
 | `GET /api/stream` | `text/event-stream` (**401** sem sessão) | Atualização em tempo real |
 
@@ -149,6 +149,33 @@ Regras para o painel:
 
 Contas: só pelo script `python -m app.cli` (ver [ambiente local](../../docs/operations/LOCAL_ENVIRONMENT.md)).
 
+## Histórico e estatísticas (FT-005)
+
+`GET /api/stats?device_id=central-01&zone=&start=&end=&include_test=false` → `StatsOut`
+(`calcular_estatisticas`, RF-31). O histórico filtrável é o `GET /api/events` acima (`consultar_eventos`).
+
+| Parâmetro | Regra |
+|---|---|
+| `device_id` | Obrigatório. Central inexistente → **404** |
+| `zone` | Opcional, 1–4. Filtra disparos e `by_zone`; não muda `degraded_s` nem `offline_s` (são da central) |
+| `start`, `end` | ISO-8601 **com fuso**. Padrão: últimos 7 dias até agora. `start ≥ end`, sem fuso ou período > 366 dias → **422** |
+| `include_test` | Padrão **`false`** (D-024, RF-24): eventos e incidentes de teste ficam de fora |
+
+| Campo | Significado |
+|---|---|
+| `triggers` | Disparos = **incidentes** abertos em [`start`, `end`) (D-023). Vários alarmes no mesmo episódio contam 1 |
+| `degraded_triggers`, `degraded_ratio` | Disparos degradados e a proporção (`null` sem disparos), arredondada em 4 casas |
+| `by_zone[]` | Por zona: disparos que incluíram a zona, quantos degradados e `fault_s` (segundos com a zona em falha) |
+| `top_zones` | Zonas com disparos, da mais frequente para a menos; empate: menor número |
+| `degraded_s` | Segundos com a central em modo degradado (`degraded` do retrato) |
+| `offline_s` | Segundos offline (entre `device_offline` e `device_online`). Não depende de `include_test` |
+| `bucket`, `series[]` | `hour` se o período tem até 48 h, senão `day`; fronteiras no fuso de `timezone` (`America/Sao_Paulo`, D-025). `series` traz **todos** os intervalos, inclusive zerados; o primeiro começa no início da hora/dia que contém `start` |
+| `hidden_test_triggers` | Disparos de teste deixados de fora (0 quando `include_test=true`). Se `triggers = 0` e este campo > 0, o painel avisa e oferece incluir os testes |
+
+Tempos contam só até o momento da consulta (um `end` no futuro não soma tempo). A degradação e a falha
+de cada zona valem a partir do retrato que as mudou até o próximo retrato que as desfaz. A consulta
+SQL de cada número está em [`docs/architecture/STATISTICS.md`](../../docs/architecture/STATISTICS.md).
+
 ## Fixtures
 
 | Arquivo | Cenário |
@@ -173,5 +200,8 @@ Contas: só pelo script `python -m app.cli` (ver [ambiente local](../../docs/ope
 | `auth/error.invalid_credentials.json` | 401 no login |
 | `auth/error.too_many_attempts.json` | 429: muitas tentativas |
 | `auth/audit.list.json` | Auditoria (visão do admin) |
+| `stats/stats.week.json` | 7 dias, intervalos por dia, com testes, disparos em 3 zonas, falha na zona 3 |
+| `stats/stats.zone.json` | Mesmo período filtrado pela zona 1 |
+| `stats/stats.only_test.json` | 24 h por hora, sem testes: nenhum disparo e 4 de teste ocultos |
 
 Todas as fixtures são validadas pelos modelos de resposta do backend (`tests/test_api_examples.py`).
