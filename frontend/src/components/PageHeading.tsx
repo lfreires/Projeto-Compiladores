@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 type PageHeadingProps = {
   title: string
   description: string
-  children: ReactNode
+  children?: ReactNode
 }
 
 export function PageHeading({ title, description, children }: PageHeadingProps) {

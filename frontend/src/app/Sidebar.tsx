@@ -1,9 +1,11 @@
 import { NavLink, useLocation } from 'react-router'
 import { Activity, Shield } from 'lucide-react'
-import { navigation } from './navigation'
+import { navigationFor } from './navigation'
+import { useMe } from '../api/queries'
 
 export function Sidebar() {
   const location = useLocation()
+  const me = useMe()
 
   return (
     <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r bg-card p-6 lg:flex">
@@ -18,7 +20,7 @@ export function Sidebar() {
       </div>
       <p className="eyebrow mt-12 mb-4">Monitoramento</p>
       <nav aria-label="Principal" className="space-y-2">
-        {navigation.map(({ to, label, icon: Icon }) => (
+        {navigationFor(me.data?.role).map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={`${to}${location.search}`}

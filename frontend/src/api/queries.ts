@@ -7,14 +7,22 @@ import {
   getDevices,
   getEvents,
   getHealth,
+  getMe,
+  getAudit,
+  login,
+  logout,
   type Command,
   type EventFilters,
 } from './client'
 import { submitCommandAttempt, type CommandAttempt } from './commandAttempt'
+import { expireSession, resumeSession, sessionGeneration, sessionRevoked } from './session'
+import { queryDefaults } from './queryDefaults'
 
 export const OVERVIEW_INTERVAL = 15_000
 export const COMMAND_INTERVAL = 2_000
 export const queryKeys = {
+  me: ['me'] as const,
+  audit: (limit: number) => ['audit', limit] as const,
   devices: ['devices'] as const,
   device: (id: string) => ['device', id] as const,
   events: (filters: EventFilters) => ['events', filters.device_id ?? null, filters] as const,
@@ -22,6 +30,39 @@ export const queryKeys = {
   commands: (id: string) => ['commands', id] as const,
   command: (id: string) => ['command', id] as const,
 }
+export const meOptions = () =>
+  queryOptions({
+    queryKey: queryKeys.me,
+    queryFn: ({ signal }) => getMe(signal),
+    retry: false,
+    staleTime: 5_000,
+  })
+export const useMe = () => useQuery(meOptions())
+export const auditOptions = (limit = 50) =>
+  queryOptions({
+    queryKey: queryKeys.audit(limit),
+    queryFn: ({ signal }) => getAudit(limit, signal),
+    retry: queryDefaults.retry,
+  })
+export const useAudit = (limit = 50) => useQuery(auditOptions(limit))
+export function useLogin() {
+  const client = useQueryClient()
+  // Credenciais não passam pelo cache de mutações.
+  return async (username: string, password: string) => {
+    const user = await login(username, password)
+    await client.cancelQueries()
+    client.clear()
+    client.setQueryData(queryKeys.me, user)
+    resumeSession()
+    return user
+  }
+}
+export const logoutOptions = () => ({
+  mutationFn: logout,
+  retry: false as const,
+  onSuccess: () => expireSession(),
+})
+export const useLogout = () => useMutation(logoutOptions())
 export const useDevices = () =>
   useQuery({
     queryKey: queryKeys.devices,
@@ -68,12 +109,15 @@ export const commandOptions = (cmdId: string | null) =>
 
 export const useCommand = (cmdId: string | null) => useQuery(commandOptions(cmdId))
 
-export function useCreateCommand() {
+export function useCreateCommand(takePassword: () => string | undefined) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (attempt: CommandAttempt) => submitCommandAttempt(attempt, createCommand),
+    mutationFn: (attempt: CommandAttempt) =>
+      submitCommandAttempt(attempt, createCommand, takePassword()),
     retry: false,
-    onSuccess: (command) => {
+    onMutate: () => sessionGeneration(),
+    onSuccess: (command, _attempt, generation) => {
+      if (sessionRevoked() || generation !== sessionGeneration()) return
       client.setQueryData<Command>(queryKeys.command(command.cmd_id), (old) =>
         old?.terminal ? old : command,
       )

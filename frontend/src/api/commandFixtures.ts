@@ -5,6 +5,7 @@ import noResponse from '../../../contracts/api/examples/commands/command.no_resp
 import history from '../../../contracts/api/examples/commands/commands.list.json'
 import type { components } from './schema'
 import { ApiError } from './errors'
+import { fixtureMe } from './authFixtures'
 
 type Command = components['schemas']['CommandOut']
 type Device = components['schemas']['DeviceOverview']
@@ -81,6 +82,7 @@ export function createFixtureCommand(
     cmd_id: body.cmd_id,
     device_id: deviceId,
     type: body.type,
+    requested_by: fixtureMe().username,
     status: 'PENDING',
     forwarded_at: null,
     issued_at: new Date(now).toISOString(),
@@ -88,6 +90,7 @@ export function createFixtureCommand(
   }
   items.unshift(item)
   const mode = new URLSearchParams(window.location.search).get('command')
+  const type = body.type
   setTimeout(() => {
     Object.assign(item, { status: 'FORWARDED', forwarded_at: new Date().toISOString() })
     announce(item)
@@ -103,7 +106,7 @@ export function createFixtureCommand(
         reason: result.reason,
         central_state:
           result.status === 'CONFIRMED'
-            ? body.type === 'ARM'
+            ? type === 'ARM'
               ? 'ARMADA'
               : 'DESARMADA'
             : result.central_state,
@@ -111,7 +114,7 @@ export function createFixtureCommand(
       })
       if (item.status === 'CONFIRMED')
         reports.set(deviceId, {
-          state: body.type === 'ARM' ? 'ARMADA' : 'DESARMADA',
+          state: type === 'ARM' ? 'ARMADA' : 'DESARMADA',
           at: item.completed_at!,
         })
       announce(item)

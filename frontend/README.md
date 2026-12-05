@@ -1,6 +1,6 @@
 # Painel perimétrico
 
-Interface de acompanhamento da FT-001 e comandos de arme/desarme da FT-002: Painel e Histórico. O estado exibido vem somente do overview reportado pela central. Pedidos de comando são acompanhados separadamente, até o resultado.
+Interface de acompanhamento da FT-001, comandos de arme/desarme da FT-002 e autenticação da FT-003: Login, Painel, Histórico e Auditoria. O estado exibido vem somente do overview reportado pela central. Pedidos de comando são acompanhados separadamente, até o resultado.
 
 ## Desenvolvimento
 
@@ -15,19 +15,23 @@ pnpm dev
 
 Abra `http://localhost:5173/?fixture=alarm`. Cenários: `alarm`, `offline` e `empty`. Os dados vêm diretamente de `../contracts/api/examples/`, sem cópias locais e sem abrir SSE. As datas originais dos exemplos são preservadas; novos comandos simulados usam o horário do clique. O tempo relativo acompanha o relógio do navegador. O indicador `stale` continua sendo o valor do contrato, sem cálculo local.
 
+O modo de demonstração começa no login. `bruno` entra como morador; os demais nomes usam o exemplo de admin. Qualquer senha preenchida funciona, exceto `errada`, que simula 401 no login e 403 no desarme. Para simular o bloqueio, abra `/login?login=blocked`; para bloquear a senha do desarme, entre a partir de `/?disarm=blocked`. A sessão de demonstração fica apenas em memória e acaba ao recarregar a página. Auditoria usa `auth/audit.list.json` e só abre para admin.
+
 Para usar o backend, remova a variável da sessão com `Remove-Item Env:VITE_USE_FIXTURES -ErrorAction SilentlyContinue` e reinicie `pnpm dev`. Caso tenha criado um `.env` local, ajuste-o também. O proxy `/api` aponta para `http://localhost:8000`, incluindo `/api/stream`.
 
 Para abrir no celular conectado à mesma rede do computador, use `pnpm dev:lan` e acesse `http://<IP-local-do-computador>:5173`. O terminal mostra o endereço da rede; o proxy continua encaminhando `/api` para o backend do computador.
 
 ## Comandos da central
 
-O cartão oferece Armar quando a central está desarmada e Desarmar nos demais estados conhecidos. Desarmar exige confirmação no diálogo. Sem retrato, offline ou com pedido pendente, o controle fica desabilitado e explica o motivo. O pedido nunca altera o estado mostrado por antecipação.
+O cartão oferece Armar quando a central está desarmada e Desarmar nos demais estados conhecidos. Desarmar exige confirmação e a senha do próprio usuário no diálogo. Senha incorreta mantém o diálogo aberto e limpa o campo; excesso de tentativas informa a espera. Sem retrato, offline ou com pedido pendente, o controle fica desabilitado e explica o motivo. O pedido nunca altera o estado mostrado por antecipação.
 
-Cada clique confirmado prepara um UUID. Se a resposta se perder, “Reenviar o mesmo pedido” mantém esse UUID para consultar ou concluir o envio sem duplicar o comando. HTTP 409 acompanha o pedido já em andamento; HTTP 503 informa que o servidor está sem conexão com o broker. O resultado e os últimos cinco pedidos mostram status, motivo, horário e solicitante.
+Cada clique confirmado prepara um UUID. Se a resposta se perder, o reenvio mantém esse UUID para consultar ou concluir o envio sem duplicar o comando; no desarme, a senha é solicitada de novo. A senha fica fora do pedido armazenado e do cache de mutações. HTTP 409 acompanha o pedido já em andamento; HTTP 503 informa que o servidor está sem conexão com o broker. O resultado e os últimos cinco pedidos mostram status, motivo, horário e solicitante, incluindo `painel` nos registros anteriores à autenticação.
 
 Em fixtures, os comandos percorrem o ciclo localmente, sem rede. Use `?command=refuse` para recusa e `?command=silent` para ausência de confirmação; sem esse parâmetro, a central simulada confirma e disponibiliza um novo retrato. O histórico inicial e os resultados vêm dos exemplos `commands/` do contrato. O cenário `?fixture=offline` mantém os controles indisponíveis.
 
 ## Organização
+
+A sessão real usa somente o cookie HttpOnly da API, enviado com `credentials: 'same-origin'` pelo proxy do Vite. O painel não guarda token nem senha. `useMe()` fornece o usuário; rotas de dados só montam após a verificação. Um 401 fora do login limpa o cache e volta ao login, preservando apenas um destino interno seguro. O botão Sair funciona no cabeçalho desktop e no menu móvel, e só limpa o cache após o logout no servidor. Se o servidor não confirmar a saída, aparece uma falha com opção de tentar novamente. A preferência de tema é o único uso de `localStorage`.
 
 - `src/api/schema.d.ts`: tipos gerados do OpenAPI, sem edição manual.
 - `src/api/client.ts`: transporte HTTP e fixtures, com filtros iguais aos da API.
@@ -42,6 +46,8 @@ O tema escuro é o padrão. A preferência é salva neste navegador. A navegaç�
 
 Tailwind v4, TanStack Query, React Router, lucide e date-fns seguem a stack definida. Os componentes Button, Skeleton e AlertDialog foram obtidos pela CLI do shadcn/ui. Base UI, `class-variance-authority`, `cn`, Geist e os estilos `shadcn`/`tw-animate-css` são dependências desses componentes e do tema gerado pela CLI.
 
+Input e Label usam os componentes do mesmo registry oficial `base-nova`, sem dependências adicionais. O conteúdo foi obtido diretamente do registry após timeout da CLI.
+
 Prettier padroniza o código com largura de referência de 100 colunas, aspas simples e sem ponto e vírgula. Use `pnpm format` para aplicar e `pnpm format:check` para conferir; `pnpm lint` também verifica a formatação. O schema gerado e o lockfile são preservados pelas ferramentas que os geram. `shadcn`, `tailwindcss` e `@tailwindcss/vite` ficam em `devDependencies`, pois participam da geração e do build.
 
 ## Validação
@@ -55,4 +61,6 @@ pnpm build
 
 Vitest cobre estados, eventos, sensores, cenários de fixtures, filtros, falhas HTTP, sinais SSE, reconexão e apresentação dos estados de alarme, offline e vazio. Também cobre resultados e motivos de comandos, confirmação do desarme, reenvio com o mesmo UUID, HTTP 201/200/404/409/422/503 e rebusca até o resultado terminal sem SSE. A inspeção de navegador deve percorrer ambas as rotas, os três cenários e os dois temas em 375 px e 1440 px, além do diálogo de desarme, menu móvel e filtro “Incluir testes”.
 
-As evidências de execução ficam nas tabelas das specs FT-001 e FT-002. A validação com simulador e as medições ponta a ponta exigem integração com o backend; o LWT e os ensaios físicos da ESP32 exigem hardware. Testes isolados do frontend não demonstram esses critérios.
+Vitest também cobre sessão revogada e limpeza do cache, destinos internos seguros após login, login 401/429, senha no desarme (403/429), reenvio sem guardar credencial, papéis nos menus e na Auditoria, logout e expiração detectada pelo erro do SSE. A inspeção da FT-003 inclui Login, diálogo com senha e Auditoria nas mesmas larguras e temas.
+
+As evidências de execução ficam nas tabelas das specs FT-001, FT-002 e FT-003. A validação com simulador e as medições ponta a ponta exigem integração com o backend; o LWT e os ensaios físicos da ESP32 exigem hardware. Testes isolados do frontend não demonstram esses critérios.

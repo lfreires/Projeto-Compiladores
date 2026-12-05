@@ -34,3 +34,45 @@ it('rebusca a cada 2 segundos sem SSE e para no resultado terminal', async () =>
   unsubscribe()
   client.clear()
 })
+
+it.each([
+  ['padrão', 0, 2],
+  ['padrão', 401, 1],
+  ['padrão', 503, 2],
+  ['auditoria', 0, 2],
+  ['auditoria', 401, 1],
+  ['auditoria', 503, 2],
+] as const)(
+  'consulta %s com status %s executa %s tentativa(s)',
+  async (scope, status, attempts) => {
+    vi.stubEnv('VITE_USE_FIXTURES', 'false')
+    const fetch = vi.fn().mockImplementation(async () => {
+      if (status === 0) throw new TypeError('Sem rede')
+      return new Response('{}', { status })
+    })
+    vi.stubGlobal('fetch', fetch)
+    const { QueryClient } = await import('@tanstack/react-query')
+    const { queryDefaults } = await import('./queryDefaults')
+    const { getDevices } = await import('./client')
+    const { auditOptions } = await import('./queries')
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: {
+          ...queryDefaults,
+          retry: scope === 'padrão' ? queryDefaults.retry : false,
+          retryDelay: 0,
+        },
+      },
+    })
+    try {
+      const query =
+        scope === 'auditoria'
+          ? client.fetchQuery(auditOptions())
+          : client.fetchQuery({ queryKey: ['devices'], queryFn: () => getDevices() })
+      await expect(query).rejects.toMatchObject({ status })
+      expect(fetch).toHaveBeenCalledTimes(attempts)
+    } finally {
+      client.clear()
+    }
+  },
+)

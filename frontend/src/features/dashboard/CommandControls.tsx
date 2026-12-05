@@ -27,17 +27,25 @@ export function CommandControls({
             O estado só muda após o retrato reportado pela central.
           </p>
         </div>
-        {control.availability.type === 'DISARM' ? (
+        {(control.retryType ?? control.availability.type) === 'DISARM' ? (
           <DisarmDialog
             deviceId={device.id}
-            disabled={control.blocked || control.retryAvailable}
-            confirm={() => control.start(true)}
+            disabled={control.blocked}
+            pending={control.mutation.isPending}
+            retry={control.retryAvailable}
+            error={control.mutation.error}
+            clearError={() => {
+              if (!control.retryAvailable) control.mutation.reset()
+            }}
+            confirm={(password) =>
+              control.retryAvailable ? control.retry(password) : control.start(true, password)
+            }
           />
         ) : (
           <Button
             className="min-h-11 px-4"
             disabled={control.blocked || control.retryAvailable}
-            onClick={() => control.start()}
+            onClick={() => void control.start()}
           >
             <Lock aria-hidden="true" /> Armar
           </Button>
@@ -90,12 +98,12 @@ export function CommandControls({
       {control.mutation.isError && !control.conflict && (
         <div role="alert" className="space-y-3">
           <p className="text-sm">{commandErrorMessage(control.mutation.error)}</p>
-          {control.retryAvailable && (
+          {control.retryAvailable && control.retryType === 'ARM' && (
             <Button
               variant="outline"
               className="min-h-11 px-4"
               disabled={control.blocked}
-              onClick={control.retry}
+              onClick={() => void control.retry()}
             >
               Reenviar o mesmo pedido
             </Button>
