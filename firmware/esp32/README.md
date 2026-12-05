@@ -17,6 +17,9 @@ Pinagem: [`docs/hardware/ESP32_PINOUT.md`](../../docs/hardware/ESP32_PINOUT.md).
 |---|---|---|
 | `debug` (padrão) | Com Debug Source (4 botões + console); eventos marcados como teste | `pio run -e debug -t upload` |
 | `release` | Sem Debug Source; origem real: a Basys 3 pela UART2 + GPIOs ([contrato](../../contracts/fpga/README.md), FT-009) | `pio run -e release` |
+
+Sem a Basys 3, o build `release` pode ser exercitado com um adaptador USB-serial em **3,3 V**
+(TXD → GPIO 16, RXD → GPIO 17, GND → GND) e o emulador `uv run tools/fpga_emulator.py --port COMx`.
 | `native` | Testes unitários dos módulos puros no PC | `pio test -e native` (Linux) · `tools/test_firmware_native.ps1` (Windows) |
 
 Monitor serial: `pio device monitor` (115200 baud). Análise estática: `pio check -e debug`.
