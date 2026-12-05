@@ -20,6 +20,11 @@ Comandos (mesmos nomes do console do firmware, FT-001):
   arm                    central ARMADA, zonas VIGIA
   disarm                 central DESARMADA, zonas MONITORA
   degraded on|off        sinal MODO_DEGRADADO
+  fault <1-4> on|off     falha da zona (evento fault, FT-004)
+  isolate <1-4> [off]    zona ISOLADA (ou de volta ao repouso)
+  scenario simultaneous  zonas 1 e 2 em AL_NORMAL no mesmo retrato
+  scenario degraded <z>  zona em AL_DEG (alarme degradado)
+  recover                sem falhas nem isolamentos, zonas em repouso
   replay                 republica o último evento com o MESMO seq (teste de duplicidade)
   reply accept|refuse|silent   como a central simulada responde a comandos (padrão: accept)
   offline                derruba a conexão sem DISCONNECT (o broker publica o LWT) e encerra
@@ -184,6 +189,9 @@ class SimulatedGateway:
             if before["state"] != after["state"]:
                 self._event({"type": "zone_state_changed", "zone": after["zone"],
                              "zone_state": after["state"], **common})
+            if before["fault"] != after["fault"]:  # FT-004: mesma regra do report_diff
+                self._event({"type": "fault", "zone": after["zone"], "fault_code": "zone_fault",
+                             "fault_active": after["fault"], **common})
         self._publish_state()
 
     def _event(self, fields: dict) -> None:
@@ -199,6 +207,18 @@ class SimulatedGateway:
         report = copy.deepcopy(self.report)
         report["zones"][zone - 1] = zone_snapshot(zone, state)
         self.apply(report, reason)
+
+    def scenario(self, change, reason: str = "debug_scenario") -> None:
+        """Cenários da FT-004 (D-026): muda as zonas e recalcula o MODO_DEGRADADO simulado."""
+        with self.lock:
+            report = copy.deepcopy(self.report)
+            change(report["zones"])
+            report["degraded"] = any(z["deg"] or z["fault"] or z["state"] == "ISOLADA"
+                                     for z in report["zones"])
+            self._apply(report, reason)
+
+    def resting_state(self) -> str:
+        return "MONITORA" if self.report["central_state"] == "DESARMADA" else "VIGIA"
 
     def replay(self) -> None:
         if self.last_event is None:
@@ -269,6 +289,19 @@ class SimulatedGateway:
             sock.close()
 
 
+def zone_index(text: str) -> int:
+    zone = int(text)
+    if not 1 <= zone <= 4:
+        raise ValueError(f"zona {zone} fora de 1..4")
+    return zone - 1
+
+
+def set_keeping_fault(zones: list[dict], index: int, state: str) -> None:
+    """Troca o estado da zona mantendo a falha, que é independente do estado (sinal F_Z)."""
+    fault = zones[index]["fault"]
+    zones[index] = zone_snapshot(index + 1, state) | {"fault": fault}
+
+
 def execute(gw: SimulatedGateway, line: str) -> bool:
     """Executa um comando; devolve False para encerrar."""
     args = shlex.split(line)
@@ -295,6 +328,23 @@ def execute(gw: SimulatedGateway, line: str) -> bool:
             case "degraded" if rest[0] in ("on", "off"):
                 gw.apply({**copy.deepcopy(gw.report), "degraded": rest[0] == "on"},
                          "debug_console")
+            case "fault" if rest[1] in ("on", "off"):
+                zone = zone_index(rest[0])
+                gw.scenario(lambda zones: zones[zone].update(fault=rest[1] == "on"))
+            case "isolate" if len(rest) == 1 or rest[1] == "off":
+                zone, isolated = zone_index(rest[0]), len(rest) == 1
+                state = "ISOLADA" if isolated else gw.resting_state()
+                gw.scenario(lambda zones: set_keeping_fault(zones, zone, state))
+            case "scenario" if rest[0] == "simultaneous":
+                gw.scenario(lambda zones: [set_keeping_fault(zones, i, "AL_NORMAL")
+                                           for i in (0, 1)])
+            case "scenario" if rest[0] == "degraded":
+                zone = zone_index(rest[1])
+                gw.scenario(lambda zones: set_keeping_fault(zones, zone, "AL_DEG"))
+            case "recover":
+                state = gw.resting_state()
+                gw.scenario(lambda zones: zones.__setitem__(
+                    slice(None), [zone_snapshot(z, state) for z in range(1, 5)]))
             case "reply" if rest and rest[0] in ("accept", "refuse", "silent"):
                 gw.reply_mode = rest[0]
                 print(f"  central responderá: {rest[0]}")
