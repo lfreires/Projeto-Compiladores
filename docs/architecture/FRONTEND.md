@@ -21,7 +21,7 @@ date-fns (pt-BR) · tipos gerados do OpenAPI (`openapi-typescript`) · pnpm.
 | `/historico` | **Histórico** de eventos com filtro "incluir testes" | FT-001 (lista), FT-005 (filtros) |
 | `/estatisticas` | Estatísticas para admin e morador: central compartilhada com o painel, zona, 24 h / 7 dias / 30 dias ou intervalo livre no fuso do navegador; testes desligados por padrão com aviso de ocultos; indicadores, série no fuso da API e tabela por zona, sem recalcular métricas; SSE atualiza as consultas | FT-005 |
 | `/assistente` | Agente de IA (texto e voz) | FT-007 |
-| `/diagnostico` | Saúde do gateway (`diag`, motivo do reset, fila) | FT-004 |
+| `/diagnostico` | Só admin: memória, Wi-Fi, fila, descartes, reconexões, tempo ligado e horário de `diag`; firmware, boot, reset e conexão da central selecionada. Morador recebe "Sem permissão" antes de montar consultas da central | FT-004 |
 | `/configuracoes` | Contatos e canais de alerta | FT-006 |
 | `/login` | Login por cookie de sessão; retorna ao caminho interno solicitado após entrar | FT-003 |
 | `/auditoria` | Acessos e comandos; menu só para admin, acesso direto de morador recebe 403 | FT-003 |
@@ -64,6 +64,12 @@ interno. Sair encerra a sessão no servidor antes de limpar o cache. O erro do S
 
 Zonas exibem nome e sensores (`src/lib/zones.ts`): Z1 Presença + Óptico; Z2 Porta (reed) +
 Ultrassom; Z3 Vibração + Pressão; Z4 Som + Toque.
+
+Manutenção usa os campos reportados: `state=ISOLADA` indica cobertura reduzida; `fault` mostra
+"Em falha" e `deg` mostra "Degradada", com selos cumulativos em tom `warning`. `AL_DEG` mantém
+o alarme e a degradação visíveis. A flag `al` também pode exibir "Alarme ativo" quando o estado
+não traz um rótulo de alarme. O aviso "Modo degradado: há zona isolada, em falha ou degradada"
+depende somente de `DeviceOverview.degraded`; nenhuma flag é deduzida de sensores ou de comandos.
 
 Animação apenas para alarme ativo e respeitando `prefers-reduced-motion`. Tipografia e espaçamento
 padrão do shadcn/ui; números e horários com `tabular-nums`.
