@@ -30,6 +30,7 @@ class EventOut(BaseModel):
     central_state: str | None
     degraded: bool | None
     fault_code: str | None
+    fault_active: bool | None = None  # só em `fault` (v0.5)
     reason: str | None
     origin: str
     test: bool

@@ -19,6 +19,8 @@ MODELS = {
     "device.alarm.json": TypeAdapter(DeviceOverview),
     "device.offline_stale.json": TypeAdapter(DeviceOverview),
     "device.never_reported.json": TypeAdapter(DeviceOverview),
+    "device.maintenance.json": TypeAdapter(DeviceOverview),
+    "events.faults.json": TypeAdapter(list[EventOut]),
     "events.list.json": TypeAdapter(list[EventOut]),
     "incidents.list.json": TypeAdapter(list[IncidentOut]),
     "health.json": TypeAdapter(dict[str, object]),
@@ -55,7 +57,8 @@ def test_api_example_matches_response_model(name: str) -> None:
 
 
 def test_overview_zones_are_zero_or_four_and_ordered() -> None:
-    for name in ("device.alarm.json", "device.offline_stale.json", "device.never_reported.json"):
+    for name in ("device.alarm.json", "device.offline_stale.json", "device.never_reported.json",
+                 "device.maintenance.json"):
         zones = json.loads((EXAMPLES / name).read_text(encoding="utf-8"))["zones"]
         assert len(zones) in (0, 4)
         assert [z["zone"] for z in zones] == sorted(z["zone"] for z in zones)

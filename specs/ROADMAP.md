@@ -10,12 +10,12 @@ Uma feature só sai de `DRAFT` com spec suficiente, contratos estáveis e crité
 | [FT-001](features/FT-001-fluxo-vertical.md) | Fluxo vertical: botão → painel → e-mail | — | — | DONE |
 | [FT-002](features/FT-002-comandos.md) | Comandos de arme e desarme | FT-001 (FT-003 p/ desarme) | — | DONE |
 | [FT-003](features/FT-003-autenticacao.md) | Autenticação e autorização | FT-001 | — (D-019 a D-022) | DONE |
-| [FT-004](features/FT-004-eventos-artificiais.md) | Eventos artificiais avançados + diagnóstico | FT-001 | P-07 | DRAFT |
+| [FT-004](features/FT-004-eventos-artificiais.md) | Eventos artificiais avançados + diagnóstico | FT-001 | — (D-026) | IN_PROGRESS |
 | [FT-005](features/FT-005-historico-estatisticas.md) | Histórico filtrável e estatísticas | FT-001 | — (D-023 a D-025) | DONE |
 | [FT-006](features/FT-006-notificacoes.md) | Notificações multicanal | FT-001 | P-05 | DRAFT |
 | [FT-007](features/FT-007-agente-ia.md) | Agente de IA (texto e voz) | FT-002, FT-003, FT-005 | P-06 | DRAFT |
 | [FT-008](features/FT-008-infra-gcp.md) | Infraestrutura na GCP | FT-001, FT-003 | P-03 | DRAFT |
-| [FT-009](features/FT-009-interface-fpga.md) | Interface FPGA ↔ ESP32 | FT-001 | P-02 | DRAFT |
+| [FT-009](features/FT-009-interface-fpga.md) | Interface FPGA ↔ ESP32 | FT-001 | — (D-027) | IN_PROGRESS |
 | [FT-010](features/FT-010-repositorio-ci.md) | Repositório no GitHub e CI | — | — | READY |
 
 ## Mapa de paralelismo

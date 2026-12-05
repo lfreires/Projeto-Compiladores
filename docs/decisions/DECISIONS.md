@@ -31,18 +31,20 @@ quando o Spec Definition Package completo for montado.
 | D-023 | Nas estatísticas, um disparo é um incidente (várias zonas no mesmo episódio contam 1; por zona, conta cada zona envolvida) | Aprovada |
 | D-024 | Eventos de teste ficam fora das estatísticas por padrão, com chave "Incluir testes" e aviso quando só há dados de teste | Aprovada |
 | D-025 | Período por atalhos (24 h, 7 dias, 30 dias) ou início/fim livres; gráficos por hora até 48 h, senão por dia, no fuso de São Paulo | Aprovada |
+| D-026 | Cenários de teste avançados (falha, isolamento, degradação, simultâneos, recuperação) só pelo console serial; os 4 botões seguem sendo as zonas (resolve P-07) | Aprovada |
+| D-027 | Interface FPGA ↔ ESP32: UART para os dados + GPIOs dedicados (`HEARTBEAT`, `EN_RESET`, `MODO_DEGRADADO`) (resolve P-02) | Aprovada |
 
 ## Decisões pendentes
 
 | ID | Pergunta | Bloqueia | Proposta atual |
 |---|---|---|---|
 | P-01 | Qual o prazo final da disciplina? | Planejamento | — |
-| P-02 | Interface FPGA–ESP32: UART, GPIO paralelo ou UART + GPIOs dedicados? | FT-009 | UART + GPIOs dedicados |
+| P-02 | ~~Interface FPGA–ESP32: UART, GPIO paralelo ou UART + GPIOs dedicados?~~ (resolvida em D-027) | FT-009 | — |
 | P-03 | Topologia na GCP (VM única x VM + Cloud Run + Cloud SQL), região, orçamento | FT-008 | VM única com o compose |
 | P-04 | ~~Autenticação de usuários~~ (resolvida em D-019 a D-022) | FT-003 | — |
 | P-05 | Canais de notificação (e-mail + Telegram, WhatsApp ou SMS) | FT-006 | — |
 | P-06 | Estratégia de IA (modelo/serviço, funções, voz) | FT-007 | Gemini via Vertex AI + funções do backend |
-| P-07 | Gatilhos de eventos artificiais avançados (botões extras x console x combinações) | FT-004 | Console serial + 4 botões (já na FT-001) |
+| P-07 | ~~Gatilhos de eventos artificiais avançados (botões extras x console x combinações)~~ (resolvida em D-026) | FT-004 | — |
 | P-08 | ~~Criação do repositório no GitHub~~ (resolvida em D-018); quando torná-lo público | Entrega final | Público na entrega |
 | P-09 | Barreira óptica: FC-51 refletivo x emissor + receptor | Etapa 2 | — |
 | P-10 | Nome do projeto | README | "Projeto Newton" (provisório) |
