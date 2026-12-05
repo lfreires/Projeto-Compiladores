@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     stale_after_s: int = 75
     display_timezone: str = "America/Sao_Paulo"
 
+    # Sessão do painel (D-020): expira após este tempo sem uso. `Secure` só pode ser desligado
+    # no ambiente local em HTTP; fora dele o cookie só trafega em HTTPS.
+    session_idle_hours: int = 12
+    session_cookie_secure: bool = True
+
     @property
     def alert_recipients(self) -> list[str]:
         return [addr.strip() for addr in self.alert_email_to.split(",") if addr.strip()]

@@ -7,6 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.db import get_session, utcnow
+from app.modules.auth.deps import current_user
+from app.modules.auth.models import User
 from app.modules.devices.models import Device
 from app.modules.incidents.models import Incident
 from app.modules.incidents.router import IncidentOut
@@ -51,7 +53,7 @@ def _is_stale(device: Device, now: datetime, stale_after_s: int) -> bool:
     return now - device.last_seen_at > timedelta(seconds=stale_after_s)
 
 
-async def _overview(session: AsyncSession, device: Device) -> DeviceOverview:
+async def _overview(session: AsyncSession, device: Device, user: User) -> DeviceOverview:
     incident = await session.scalar(
         select(Incident).where(Incident.device_id == device.id, Incident.status == "OPEN"))
     return DeviceOverview(
@@ -65,20 +67,21 @@ async def _overview(session: AsyncSession, device: Device) -> DeviceOverview:
         zones=[ZoneOut.model_validate(z, from_attributes=True) for z in device.zones],
         open_incident=IncidentOut.model_validate(incident, from_attributes=True)
         if incident else None,
-        diag=device.last_diag,
+        diag=device.last_diag if user.role == "admin" else None,  # D-022
     )
 
 
 @router.get("", response_model=list[DeviceOverview])
-async def list_devices(session: AsyncSession = Depends(get_session)) -> list[DeviceOverview]:
+async def list_devices(session: AsyncSession = Depends(get_session),
+                       user: User = Depends(current_user)) -> list[DeviceOverview]:
     devices = (await session.scalars(select(Device).order_by(Device.id))).all()
-    return [await _overview(session, d) for d in devices]
+    return [await _overview(session, d, user) for d in devices]
 
 
 @router.get("/{device_id}", response_model=DeviceOverview)
-async def get_device(device_id: str,
-                     session: AsyncSession = Depends(get_session)) -> DeviceOverview:
+async def get_device(device_id: str, session: AsyncSession = Depends(get_session),
+                     user: User = Depends(current_user)) -> DeviceOverview:
     device = await session.get(Device, device_id)
     if device is None:
         raise HTTPException(status_code=404, detail="central não encontrada")
-    return await _overview(session, device)
+    return await _overview(session, device, user)

@@ -1,0 +1,52 @@
+[
+  {
+    "id": 5,
+    "at": "2026-12-04T21:10:04.512Z",
+    "username": "ana",
+    "action": "command",
+    "target": "central-01",
+    "success": true,
+    "source_ip": "192.168.0.20",
+    "detail": { "type": "DISARM", "cmd_id": "3b9f1c2e-7a4d-4e51-9c0a-5f6e7d8c9b10" }
+  },
+  {
+    "id": 4,
+    "at": "2026-12-04T21:09:51.020Z",
+    "username": "ana",
+    "action": "disarm_password_failed",
+    "target": "central-01",
+    "success": false,
+    "source_ip": "192.168.0.20",
+    "detail": { "cmd_id": "3b9f1c2e-7a4d-4e51-9c0a-5f6e7d8c9b10" }
+  },
+  {
+    "id": 3,
+    "at": "2026-12-04T21:08:30.000Z",
+    "username": "ana",
+    "action": "login",
+    "target": null,
+    "success": true,
+    "source_ip": "192.168.0.20",
+    "detail": null
+  },
+  {
+    "id": 2,
+    "at": "2026-12-04T21:08:12.000Z",
+    "username": "ana",
+    "action": "login_failed",
+    "target": null,
+    "success": false,
+    "source_ip": "192.168.0.20",
+    "detail": null
+  },
+  {
+    "id": 1,
+    "at": "2026-12-04T20:00:00.000Z",
+    "username": "bruno",
+    "action": "logout",
+    "target": null,
+    "success": true,
+    "source_ip": "192.168.0.31",
+    "detail": null
+  }
+]

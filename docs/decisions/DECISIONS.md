@@ -24,6 +24,10 @@ quando o Spec Definition Package completo for montado.
 | D-016 | Gateway recusa comandos enquanto o relógio não sincronizou | Aprovada |
 | D-017 | Debug Source responde a comandos no modo escolhido no console (aceita, recusa, silêncio) | Aprovada |
 | D-018 | Repositório no GitHub (`lfreires/Projeto-Compiladores`), privado durante o desenvolvimento | Aprovada |
+| D-019 | Autenticação própria: usuário e senha no PostgreSQL, senha com hash Argon2 (resolve P-04) | Aprovada |
+| D-020 | Sessão em cookie HttpOnly no servidor, expira após 12 h sem uso | Aprovada |
+| D-021 | Contas criadas só por script; desarme pede a senha de novo | Aprovada |
+| D-022 | Papéis `admin` e `morador`: os dois armam e desarmam; só o admin vê diagnóstico e auditoria | Aprovada |
 
 ## Decisões pendentes
 
@@ -32,7 +36,7 @@ quando o Spec Definition Package completo for montado.
 | P-01 | Qual o prazo final da disciplina? | Planejamento | — |
 | P-02 | Interface FPGA–ESP32: UART, GPIO paralelo ou UART + GPIOs dedicados? | FT-009 | UART + GPIOs dedicados |
 | P-03 | Topologia na GCP (VM única x VM + Cloud Run + Cloud SQL), região, orçamento | FT-008 | VM única com o compose |
-| P-04 | Autenticação de usuários (Firebase Auth/Identity Platform x própria) | FT-003 | — |
+| P-04 | ~~Autenticação de usuários~~ (resolvida em D-019 a D-022) | FT-003 | — |
 | P-05 | Canais de notificação (e-mail + Telegram, WhatsApp ou SMS) | FT-006 | — |
 | P-06 | Estratégia de IA (modelo/serviço, funções, voz) | FT-007 | Gemini via Vertex AI + funções do backend |
 | P-07 | Gatilhos de eventos artificiais avançados (botões extras x console x combinações) | FT-004 | Console serial + 4 botões (já na FT-001) |
@@ -132,3 +136,32 @@ quando o Spec Definition Package completo for montado.
   entrega (exigência do PDF, slide 34). Integração por pull request (D-012) e CI na FT-010.
 - **Impactos:** minutos do GitHub Actions contam na cota mensal do plano gratuito enquanto for privado;
   o e-mail configurado no Git aparece nos commits quando o repositório ficar público.
+
+## D-019 — Autenticação própria
+- **Alternativas:** Firebase Authentication / Identity Platform.
+- **Justificativa:** sem custo nem conta externa, funciona igual no ambiente local e na GCP (RNF-06),
+  e cada passo (hash, sessão, autorização) é explicável na arguição.
+- **Impactos:** tabelas `users`, `user_sessions` e `audit_log`; senha com Argon2id (`argon2-cffi`);
+  a segurança do login passa a ser responsabilidade do projeto (limite de tentativas, mensagens
+  que não revelam se o usuário existe).
+
+## D-020 — Sessão em cookie protegido
+- **Alternativas:** token JWT no `localStorage` enviado em cabeçalho.
+- **Justificativa:** o JavaScript não lê o cookie (`HttpOnly`), o que impede roubo por script; o
+  `EventSource` do tempo real envia o cookie sozinho, sem cabeçalho; sessão no servidor pode ser
+  encerrada na hora (Sair, troca de senha, conta desativada).
+- **Impactos:** `SameSite=Strict`; `Secure` ligado fora do ambiente local; validade renovada a cada
+  uso, expira após 12 h ociosa.
+
+## D-021 — Contas por script; senha de novo no desarme
+- **Alternativas:** tela de usuários no painel; desarme só com o diálogo de confirmação.
+- **Justificativa:** escopo menor para uma única casa; o RF-20 pede confirmação **autenticada**, e
+  pedir a senha protege um painel esquecido aberto.
+- **Impactos:** comando `python -m app.cli` (criar, trocar senha, desativar, listar); `DISARM` leva
+  `password`, conferida pelo backend antes de publicar; senha errada → 403 e registro na auditoria.
+
+## D-022 — Papéis
+- **Alternativas:** morador só visualiza; sem papéis.
+- **Justificativa:** os dois moradores precisam armar e desarmar; informações técnicas ficam com o admin.
+- **Impactos:** `diag` do overview vem `null` para `morador`; `GET /api/audit` só para `admin`;
+  a FT-004 usa o mesmo papel para o diagnóstico avançado.

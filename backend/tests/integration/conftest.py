@@ -14,7 +14,8 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.db import Base
-from app.modules.commands import models as _commands  # noqa: F401  (registra tabelas)
+from app.modules.auth import models as _auth  # noqa: F401  (registra tabelas)
+from app.modules.commands import models as _commands  # noqa: F401
 from app.modules.devices import models as _devices  # noqa: F401
 from app.modules.events import models as _events  # noqa: F401
 from app.modules.incidents import models as _incidents  # noqa: F401

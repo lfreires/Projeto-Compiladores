@@ -29,6 +29,24 @@ docker compose -f infra/local/docker-compose.yml --env-file infra/local/.env up 
 | http://localhost:8025 | Caixa de e-mails de teste (Mailpit) |
 | http://localhost:5173 | Painel (`cd frontend; pnpm dev`) |
 
+## Contas do painel (FT-003)
+
+O painel e a API exigem login. Contas só são criadas pelo script (D-021); a senha é pedida no
+terminal, sem eco, com no mínimo 8 caracteres:
+
+```powershell
+docker compose -f infra/local/docker-compose.yml --env-file infra/local/.env exec backend python -m app.cli create-user ana --role admin --name "Ana"
+docker compose -f infra/local/docker-compose.yml --env-file infra/local/.env exec backend python -m app.cli create-user bruno --role morador --name "Bruno"
+```
+
+Outros comandos: `set-password <usuário>` (encerra as sessões abertas), `disable-user`,
+`enable-user` e `list-users`. Papéis: `admin` vê também o diagnóstico e a auditoria; `morador`
+vê o painel e arma/desarma (D-022). No Swagger (`/docs`), faça `POST /api/auth/login` antes das
+outras chamadas: o navegador guarda o cookie.
+
+No ambiente local o cookie vai sem `Secure` (`SESSION_COOKIE_SECURE=false`), porque o acesso é
+HTTP; fora dele o padrão é `true`.
+
 ## Simular um gateway (sem ESP32)
 
 ```powershell
