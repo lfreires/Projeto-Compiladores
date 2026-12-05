@@ -18,6 +18,7 @@ export function connectLive(
       void client.invalidateQueries({ queryKey: queryKeys.command(notice.cmd_id) })
       void client.invalidateQueries({ queryKey: queryKeys.device(notice.device_id) })
       void client.invalidateQueries({ queryKey: queryKeys.devices })
+      void client.invalidateQueries({ queryKey: ['stats', notice.device_id] })
     })
   }
   onStatus('connecting')
@@ -59,6 +60,8 @@ export function connectLive(
         return
       }
       const id = data.device_id
+      if (data.kind === 'event' || data.kind === 'state' || data.kind === 'status')
+        void client.invalidateQueries({ queryKey: ['stats', id] })
       if (data.kind === 'command') {
         void client.invalidateQueries({ queryKey: queryKeys.commands(id) })
         if ('cmd_id' in data && typeof data.cmd_id === 'string')

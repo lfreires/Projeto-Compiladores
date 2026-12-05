@@ -6,6 +6,12 @@ import { Login } from '../features/auth/Login'
 import { Dashboard } from '../features/dashboard/Dashboard'
 import { History } from '../features/history/History'
 import { Audit } from '../features/audit/Audit'
+import { lazy, Suspense } from 'react'
+import { LoadingState } from '../components/LoadingState'
+
+const Statistics = lazy(() =>
+  import('../features/statistics/Statistics').then((module) => ({ default: module.Statistics })),
+)
 
 export function AppRoutes() {
   return (
@@ -16,6 +22,14 @@ export function AppRoutes() {
           <Route element={<DeviceWorkspace />}>
             <Route index element={<Dashboard />} />
             <Route path="historico" element={<History />} />
+            <Route
+              path="estatisticas"
+              element={
+                <Suspense fallback={<LoadingState />}>
+                  <Statistics />
+                </Suspense>
+              }
+            />
           </Route>
           <Route path="auditoria" element={<Audit />} />
         </Route>
