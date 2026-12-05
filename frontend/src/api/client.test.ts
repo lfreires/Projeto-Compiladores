@@ -17,6 +17,7 @@ describe('modo fixtures', () => {
     ['alarm', 'central-01', true, false, 4],
     ['offline', 'central-01', false, true, 4],
     ['empty', 'central-sim', true, false, 0],
+    ['maintenance', 'central-01', true, false, 4],
   ])('reproduz %s sem acessar a rede', async (scenario, id, online, stale, zones) => {
     const fetch = vi.fn()
     vi.stubGlobal('fetch', fetch)
@@ -47,6 +48,19 @@ describe('modo fixtures', () => {
     const api = await fixtures('desconhecido')
     expect(api.fixtureScenario()).toBe('alarm')
     await expect(api.getDevice('ausente')).rejects.toThrow('Central não encontrada')
+  })
+  it('maintenance inclui falhas filtráveis e protege diag por papel, sem rede', async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    const api = await fixtures('maintenance')
+    expect((await api.getDevice('central-01')).diag).toMatchObject({ wifi_rssi: -71 })
+    const faults = await api.getEvents({ type: 'fault', include_test: true })
+    expect(faults.map((event) => event.fault_active)).toEqual([true, false])
+    expect(await api.getEvents({ type: 'fault', zone: 2 })).toHaveLength(1)
+    expect(await api.getEvents({ type: 'fault', include_test: false })).toEqual([])
+    await api.login('bruno', 'exemplo')
+    expect((await api.getDevice('central-01')).diag).toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
   })
 })
 describe('cliente HTTP', () => {

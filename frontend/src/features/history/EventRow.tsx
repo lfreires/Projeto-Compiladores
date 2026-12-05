@@ -1,7 +1,8 @@
 import type { components } from '../../api/schema'
 import {
   centralPresentation,
-  eventPresentation,
+  faultPresentation,
+  faultCodeLabel,
   originLabel,
   zonePresentation,
 } from '../../lib/domain'
@@ -16,7 +17,7 @@ export function EventRow({
   event: components['schemas']['EventOut']
   mobile?: boolean
 }) {
-  const presentation = eventPresentation(event.type)
+  const presentation = faultPresentation(event)
   const Icon = presentation.icon
   const state = event.zone_state
     ? zonePresentation(event.zone_state)
@@ -55,7 +56,7 @@ export function EventRow({
           {(event.reason || event.fault_code) && (
             <>
               <dt className="text-muted-foreground">Detalhe</dt>
-              <dd className="break-all">{event.fault_code ?? event.reason}</dd>
+              <dd className="break-all">{faultCodeLabel(event.fault_code) ?? event.reason}</dd>
             </>
           )}
         </dl>
@@ -69,7 +70,7 @@ export function EventRow({
           {details}
           {(event.fault_code || event.reason) && (
             <p className="break-all text-xs text-muted-foreground">
-              {event.fault_code ?? event.reason}
+              {faultCodeLabel(event.fault_code) ?? event.reason}
             </p>
           )}
         </div>

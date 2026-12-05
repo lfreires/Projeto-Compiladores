@@ -1,6 +1,6 @@
-import { Circle, CircleDot, TriangleAlert } from 'lucide-react'
+import { Circle, CircleDot } from 'lucide-react'
 import type { components } from '../../api/schema'
-import { zonePresentation } from '../../lib/domain'
+import { zonePresentation, zoneMaintenance } from '../../lib/domain'
 import { zoneInfo } from '../../lib/zones'
 import { StatusBadge } from '../../components/StatusBadge'
 import { TestBadge } from '../../components/TestBadge'
@@ -40,15 +40,9 @@ export function ZoneCard({
       </div>
       <div className="flex flex-wrap gap-2">
         {test && <TestBadge />}
-        {(zone.deg || zone.state === 'AL_DEG') && (
-          <span className="badge tone-warning">Degradada</span>
-        )}
-        {zone.fault && (
-          <span className="badge tone-warning">
-            <TriangleAlert size={13} aria-hidden="true" />
-            Falha
-          </span>
-        )}
+        {zoneMaintenance(zone).map((status) => (
+          <StatusBadge key={status.label} status={status} />
+        ))}
       </div>
       <div className="mt-auto space-y-2 border-t pt-3 text-xs text-muted-foreground">
         {([zone.sensor_a, zone.sensor_b] as const).map((value, index) => {

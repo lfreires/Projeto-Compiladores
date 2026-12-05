@@ -1,6 +1,6 @@
 import { Clock3, TriangleAlert, Wifi, WifiOff } from 'lucide-react'
 import type { components } from '../../api/schema'
-import { centralPresentation, originLabel } from '../../lib/domain'
+import { centralPresentation, originLabel, degradedModeText } from '../../lib/domain'
 import { StatusBadge } from '../../components/StatusBadge'
 import { TestBadge } from '../../components/TestBadge'
 import { RelativeTime } from '../../components/RelativeTime'
@@ -27,12 +27,6 @@ export function CentralCard({
           <div className="flex flex-wrap gap-2">
             <StatusBadge status={centralPresentation(device.central_state)} />
             {device.state_test && <TestBadge />}
-            {device.degraded && (
-              <span className="badge tone-warning">
-                <TriangleAlert size={14} aria-hidden="true" />
-                Modo degradado
-              </span>
-            )}
           </div>
         </div>
         <span className={`badge ${device.online ? 'tone-ok' : 'tone-muted'}`}>
@@ -40,6 +34,15 @@ export function CentralCard({
           {device.online ? 'Online' : 'Offline'}
         </span>
       </div>
+      {device.degraded === true && (
+        <p
+          role="status"
+          className="tone-warning mt-5 flex items-center gap-2 rounded-lg p-3 text-sm font-medium"
+        >
+          <TriangleAlert className="shrink-0" size={18} aria-hidden="true" />
+          {degradedModeText}
+        </p>
+      )}
       {device.stale && (
         <p className="tone-warning mt-5 flex items-center gap-2 rounded-lg p-3 text-sm font-medium">
           <TriangleAlert className="shrink-0" size={18} aria-hidden="true" />
