@@ -12,6 +12,8 @@ export type CommandCreate = components['schemas']['CommandCreate']
 export type User = components['schemas']['UserOut']
 export type Audit = components['schemas']['AuditOut']
 export type EventFilters = NonNullable<paths['/api/events']['get']['parameters']['query']>
+export type Stats = components['schemas']['StatsOut']
+export type StatsParams = paths['/api/stats']['get']['parameters']['query']
 
 async function request<T>(
   path: string,
@@ -138,8 +140,13 @@ export async function getEvents(filters: EventFilters, signal?: AbortSignal): Pr
         .filter(
           (event) =>
             (!filters.device_id || event.device_id === filters.device_id) &&
+            (filters.zone == null || event.zone === filters.zone) &&
+            (!filters.type || event.type === filters.type) &&
+            (!filters.start || Date.parse(event.received_at) >= Date.parse(filters.start)) &&
+            (!filters.end || Date.parse(event.received_at) < Date.parse(filters.end)) &&
             (filters.include_test !== false || !event.test),
         )
+        .sort((a, b) => Date.parse(b.received_at) - Date.parse(a.received_at) || b.id - a.id)
         .slice(0, filters.limit ?? 50)
     })
   }
@@ -148,7 +155,27 @@ export async function getEvents(filters: EventFilters, signal?: AbortSignal): Pr
     limit: String(filters.limit ?? 50),
   })
   if (filters.device_id) params.set('device_id', filters.device_id)
+  if (filters.zone != null) params.set('zone', String(filters.zone))
+  if (filters.type) params.set('type', filters.type)
+  if (filters.start) params.set('start', filters.start)
+  if (filters.end) params.set('end', filters.end)
   return request(`/events?${params}`, signal)
+}
+export async function getStats(params: StatsParams, signal?: AbortSignal): Promise<Stats> {
+  if (USE_FIXTURES)
+    return authenticatedFixture(async () => {
+      if ((await fixtureDevice()).id !== params.device_id)
+        throw new ApiError(404, 'Central não encontrada.')
+      return (await import('./statsFixtures')).fixtureStats(params)
+    })
+  const query = new URLSearchParams({
+    device_id: params.device_id,
+    include_test: String(params.include_test ?? false),
+  })
+  if (params.zone != null) query.set('zone', String(params.zone))
+  if (params.start) query.set('start', params.start)
+  if (params.end) query.set('end', params.end)
+  return request(`/stats?${query}`, signal)
 }
 export async function getHealth(signal?: AbortSignal): Promise<Health> {
   return USE_FIXTURES

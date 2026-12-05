@@ -116,7 +116,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Events */
+        /**
+         * List Events
+         * @description consultar_eventos (RF-31): histórico filtrável, mais recente primeiro.
+         */
         get: operations["list_events_api_events_get"];
         put?: never;
         post?: never;
@@ -170,6 +173,26 @@ export interface paths {
         };
         /** Get Command */
         get: operations["get_command_api_commands__cmd_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Stats
+         * @description calcular_estatisticas (RF-31): disparos, degradação, falha e offline no período.
+         */
+        get: operations["get_stats_api_stats_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -382,6 +405,11 @@ export interface components {
             /** Incident Id */
             incident_id: number | null;
         };
+        /**
+         * EventType
+         * @enum {string}
+         */
+        EventType: "zone_state_changed" | "central_state_changed" | "fault" | "device_online" | "device_offline";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -422,6 +450,94 @@ export interface components {
             username: string;
             /** Password */
             password: string;
+        };
+        /** StatsBucket */
+        StatsBucket: {
+            /**
+             * Start
+             * Format: date-time
+             * @description Início do intervalo (hora ou dia no fuso de São Paulo)
+             */
+            start: string;
+            /** Triggers */
+            triggers: number;
+            /** Degraded Triggers */
+            degraded_triggers: number;
+        };
+        /** StatsOut */
+        StatsOut: {
+            /** Device Id */
+            device_id: string;
+            /**
+             * Zone
+             * @description Zona filtrada, ou null para todas
+             */
+            zone: number | null;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Include Test */
+            include_test: boolean;
+            /**
+             * Bucket
+             * @description hour até 48 h de período; day acima
+             * @enum {string}
+             */
+            bucket: "hour" | "day";
+            /**
+             * Timezone
+             * @description Fuso das fronteiras dos intervalos
+             */
+            timezone: string;
+            /**
+             * Triggers
+             * @description Disparos: incidentes abertos no período (D-023)
+             */
+            triggers: number;
+            /** Degraded Triggers */
+            degraded_triggers: number;
+            /**
+             * Degraded Ratio
+             * @description degraded_triggers / triggers; null sem disparos
+             */
+            degraded_ratio: number | null;
+            /**
+             * Degraded S
+             * @description Segundos com a central em modo degradado (ignora zone)
+             */
+            degraded_s: number;
+            /**
+             * Offline S
+             * @description Segundos com a central offline (ignora zone e include_test)
+             */
+            offline_s: number;
+            /**
+             * By Zone
+             * @description Quatro zonas, ou só a filtrada
+             */
+            by_zone: components["schemas"]["ZoneStats"][];
+            /**
+             * Top Zones
+             * @description Zonas com disparos, da mais frequente; empate: menor
+             */
+            top_zones: number[];
+            /**
+             * Series
+             * @description Todos os intervalos do período, inclusive zerados
+             */
+            series: components["schemas"]["StatsBucket"][];
+            /**
+             * Hidden Test Triggers
+             * @description Disparos de teste deixados de fora (0 quando include_test=true)
+             */
+            hidden_test_triggers: number;
         };
         /** TooManyAttempts */
         TooManyAttempts: {
@@ -473,6 +589,26 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** ZoneStats */
+        ZoneStats: {
+            /** Zone */
+            zone: number;
+            /**
+             * Triggers
+             * @description Disparos (incidentes) que incluíram a zona
+             */
+            triggers: number;
+            /**
+             * Degraded Triggers
+             * @description Desses, quantos foram degradados
+             */
+            degraded_triggers: number;
+            /**
+             * Fault S
+             * @description Segundos com a zona em falha no período
+             */
+            fault_s: number;
         };
     };
     responses: never;
@@ -677,6 +813,12 @@ export interface operations {
         parameters: {
             query?: {
                 device_id?: string | null;
+                zone?: number | null;
+                type?: components["schemas"]["EventType"] | null;
+                /** @description received_at >= start */
+                start?: string | null;
+                /** @description received_at < end */
+                end?: string | null;
                 include_test?: boolean;
                 limit?: number;
             };
@@ -883,6 +1025,46 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_stats_api_stats_get: {
+        parameters: {
+            query: {
+                device_id: string;
+                zone?: number | null;
+                start?: string | null;
+                end?: string | null;
+                include_test?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsOut"];
+                };
+            };
+            /** @description Central inexistente */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Período inválido */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

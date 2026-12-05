@@ -22,6 +22,28 @@ afterEach(() => {
   resumeSession()
 })
 describe('tempo real', () => {
+  it.each(['event', 'state', 'status'])(
+    'aviso %s invalida estatísticas de todos os filtros da central',
+    (kind) => {
+      vi.stubGlobal('EventSource', Stream)
+      const client = new QueryClient()
+      const keys = [
+        ['stats', 'central-01', { zone: 1, include_test: false }],
+        ['stats', 'central-01', { zone: 2, include_test: true }],
+        ['stats', 'outra', {}],
+      ]
+      keys.forEach((key) => client.setQueryData(key, {}))
+      const stop = connectLive(client, vi.fn(), false)
+      Stream.current.send(kind, JSON.stringify({ kind, device_id: 'central-01' }))
+      expect(keys.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual([
+        true,
+        true,
+        false,
+      ])
+      stop()
+      client.clear()
+    },
+  )
   it('não abre SSE em fixtures', () => {
     const source = vi.fn()
     vi.stubGlobal('EventSource', source)
