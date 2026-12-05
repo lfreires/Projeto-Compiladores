@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Status | VALIDATED — pendentes de bancada: CA-1 (botão físico) e CA-7 (corte de energia na placa) |
+| Status | DONE — todos os critérios demonstrados; CA-1 e CA-7 na placa em 2026-12-05 |
 | Requisitos | RF-13 (watchdog), RF-14, RF-15, RF-16, RF-17, RF-21, RF-22, RF-25, RF-26, RF-27, RF-29, RF-30, RNF-04, RNF-06 |
 | Contratos | [MQTT v1](../../contracts/mqtt/README.md) (`event`, `state`, `status`, `diag`) · [API v0.1](../../contracts/api/README.md) |
 | Depende de | — |
@@ -52,7 +52,7 @@ Arquitetura e padrões: [FIRMWARE.md](../../docs/architecture/FIRMWARE.md), [FIR
 Ambientes `debug`, `release` e `native`; testes Unity para `domain`, `report_diff`, `codec`, `event_outbox`.
 Uso, botões e comandos de console: [`firmware/esp32/README.md`](../../firmware/esp32/README.md).
 Validado na bancada (ESP32-D0WD-V3): conexão TLS, disparo, fila offline (CA-8) e watchdog (CA-10).
-Pendentes: botão físico (CA-1), painel (CA-3, depende da WS-C) e corte de energia (CA-7 na placa).
+Botão físico (CA-1) e corte de energia (CA-7) validados na placa em 2026-12-05.
 
 ### WS-C — painel
 Arquitetura e design: [FRONTEND.md](../../docs/architecture/FRONTEND.md) · contrato: [API](../../contracts/api/README.md).
@@ -117,13 +117,13 @@ Os gatilhos avançados (falhas, cenários simultâneos) são da FT-004 (P-07).
 **Ordem do `state`:** só substitui o retrato se `(boot_id, seq)` for mais novo.
 
 ## Critérios de aceitação
-- [ ] CA-1 Botão 1 gera `zone_state_changed` zona 1 `AL_NORMAL` válido pelo schema. *(validado pelo console `press`; botão físico pendente)*
+- [x] CA-1 Botão 1 gera `zone_state_changed` zona 1 `AL_NORMAL` válido pelo schema.
 - [x] CA-2 Evento recebido duas vezes é persistido uma única vez.
 - [x] CA-3 O painel mostra a zona 1 em alarme em até 2 s, sem recarregar a página.
 - [x] CA-4 E-mail chega ao Mailpit com central, zona(s), horário, tipo, estados, degradação, motivo e marca TESTE.
 - [x] CA-5 Botão 2 com incidente aberto adiciona a zona 2 ao mesmo incidente (1 disparo, 2 zonas, 2 e-mails).
 - [x] CA-6 `CONFIRMA → AL_NORMAL` na mesma zona não abre novo incidente nem envia e-mail.
-- [ ] CA-7 Desligar a ESP32 faz o painel mostrar *offline* (LWT) e a última atualização; sem mensagens por 75 s → *desatualizado*. *(validado com simulador e com o LWT após reset da placa; corte de energia pendente)*
+- [x] CA-7 Desligar a ESP32 faz o painel mostrar *offline* (LWT) e a última atualização; sem mensagens por 75 s → *desatualizado*.
 - [x] CA-8 Eventos gerados sem rede são entregues após a reconexão, sem duplicar no banco.
 - [x] CA-9 Nenhum segredo no repositório.
 - [x] CA-10 Comando `hang` provoca reset pelo watchdog; o `status` online seguinte traz o motivo `TASK_WDT`.
@@ -185,3 +185,5 @@ Os gatilhos avançados (falhas, cenários simultâneos) são da FT-004 (P-07).
 | 2026-12-04 | Integração | `firmware`: `pio run -e debug -e release`; `pio check -e debug`; `tools/test_firmware_native.ps1` | Builds ok; cppcheck sem defeitos; 21 testes Unity |
 | 2026-12-04 | Integração | Painel do `main` (5176) + ESP32 real: `press 3` | Zona 3 "Alarme confirmado" no painel em ≤ 720 ms; sem e-mail por a zona já pertencer ao incidente aberto (regra de antirrepetição) |
 | 2026-12-04 | Integração | ESP32 real: `disarm; arm; press 1` | Incidente #3 fechado no desarme; incidente #4 aberto com zona 1; e-mail "Novo disparo: Zona 1" entregue; 0 mensagens rejeitadas |
+| 2026-12-05 | WS-B | ESP32 real (firmware `4411f97`): botão físico da zona 1 (GPIO32 → GND) | CA-1: `zone_state_changed` zona 1 `AL_NORMAL`, motivo `debug_button`, aceito pela validação de schema do backend (0 rejeitadas). Com o botão ainda apertado no religamento, o boot seguinte reportou o mesmo alarme (`boot_id=67`, `seq=1`) |
+| 2026-12-05 | WS-B | ESP32 real: corte de energia (cabo USB retirado por ~3 min) | CA-7: broker encerrou a sessão por keepalive e o backend registrou `device_offline` (LWT) às 16:13:15; volta às 16:16:34 com `device_online`/`POWERON`. Sem mensagens por mais de 75 s no intervalo, o overview passa a `stale` pela regra já validada com o simulador |

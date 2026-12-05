@@ -7,7 +7,7 @@ Uma feature só sai de `DRAFT` com spec suficiente, contratos estáveis e crité
 
 | ID | Feature | Depende de | Decisão pendente | Status |
 |---|---|---|---|---|
-| [FT-001](features/FT-001-fluxo-vertical.md) | Fluxo vertical: botão → painel → e-mail | — | — | VALIDATED |
+| [FT-001](features/FT-001-fluxo-vertical.md) | Fluxo vertical: botão → painel → e-mail | — | — | DONE |
 | [FT-002](features/FT-002-comandos.md) | Comandos de arme e desarme | FT-001 (FT-003 p/ desarme) | — | DONE |
 | [FT-003](features/FT-003-autenticacao.md) | Autenticação e autorização | FT-001 | P-04 | DRAFT |
 | [FT-004](features/FT-004-eventos-artificiais.md) | Eventos artificiais avançados + diagnóstico | FT-001 | P-07 | DRAFT |
