@@ -1,0 +1,3 @@
+# Falsos positivos do gitleaks já examinados (formato: commit:arquivo:regra:linha).
+# Atributo de cookie "Max-Age=43200" num teste, lido como chave de API (FT-003).
+c7ab9ac63a9567d25f7fd8706985a8ac84e9dec6:backend/tests/integration/test_auth_api.py:generic-api-key:88
