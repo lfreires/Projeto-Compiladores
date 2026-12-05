@@ -28,6 +28,7 @@ from app.modules.incidents.rules import Action, notifies
 from app.modules.incidents.service import apply_event
 from app.modules.notifications.email import AlertContent
 from app.modules.notifications.service import dispatch_alert
+from app.modules.stats.models import CONDITION_DEGRADED, CONDITION_FAULT, ConditionChange
 
 log = logging.getLogger(__name__)
 
@@ -97,6 +98,14 @@ def _is_newer(device: Device, boot_id: int, seq: int) -> bool:
     return (boot_id, seq) > (device.state_boot_id, device.state_seq or 0)
 
 
+def _log_condition(session: AsyncSession, device_id: str, zone: int | None, condition: str,
+                   before: bool, after: bool, test: bool, now: datetime) -> None:
+    """Anota a virada de degradação/falha (base do tempo degradado e em falha, FT-005)."""
+    if before != after:
+        session.add(ConditionChange(device_id=device_id, zone=zone, condition=condition,
+                                    active=after, test=test, at=now))
+
+
 async def handle_state(session: AsyncSession, msg: StateMessage) -> None:
     now = utcnow()
     device = await _touch_device(session, msg.device_id, now)
@@ -104,6 +113,8 @@ async def handle_state(session: AsyncSession, msg: StateMessage) -> None:
         await session.commit()
         return
 
+    _log_condition(session, device.id, None, CONDITION_DEGRADED, bool(device.degraded),
+                   msg.degraded, msg.test, now)
     device.central_state, device.degraded = msg.central_state, msg.degraded
     device.state_boot_id, device.state_seq = msg.boot_id, msg.seq
     device.state_origin, device.state_test = msg.origin, msg.test
@@ -115,6 +126,8 @@ async def handle_state(session: AsyncSession, msg: StateMessage) -> None:
         if row is None:
             row = ZoneStatus(device_id=device.id, zone=snap.zone)
             device.zones.append(row)
+        _log_condition(session, device.id, snap.zone, CONDITION_FAULT, bool(row.fault),
+                       snap.fault, msg.test, now)
         row.state, row.al, row.deg, row.fault = snap.state, snap.al, snap.deg, snap.fault
         row.sensor_a = snap.sensors.a if snap.sensors else None
         row.sensor_b = snap.sensors.b if snap.sensors else None

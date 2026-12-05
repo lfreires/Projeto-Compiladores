@@ -11,6 +11,7 @@ from app.modules.commands.router import CommandConflict, CommandCreate, CommandO
 from app.modules.devices.router import DeviceOverview
 from app.modules.events.router import EventOut
 from app.modules.incidents.router import IncidentOut
+from app.modules.stats.schemas import StatsOut
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "contracts" / "api" / "examples"
 
@@ -36,6 +37,9 @@ MODELS = {
     "auth/error.unauthenticated.json": TypeAdapter(dict[str, str]),
     "auth/error.invalid_credentials.json": TypeAdapter(dict[str, str]),
     "auth/error.too_many_attempts.json": TypeAdapter(TooManyAttempts),
+    "stats/stats.week.json": TypeAdapter(StatsOut),
+    "stats/stats.zone.json": TypeAdapter(StatsOut),
+    "stats/stats.only_test.json": TypeAdapter(StatsOut),
 }
 
 

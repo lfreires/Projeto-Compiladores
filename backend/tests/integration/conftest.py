@@ -20,6 +20,7 @@ from app.modules.devices import models as _devices  # noqa: F401
 from app.modules.events import models as _events  # noqa: F401
 from app.modules.incidents import models as _incidents  # noqa: F401
 from app.modules.notifications import models as _notifications  # noqa: F401
+from app.modules.stats import models as _stats  # noqa: F401
 
 TEST_URL = os.environ.get("TEST_DATABASE_URL")
 requires_database = pytest.mark.skipif(not TEST_URL, reason="TEST_DATABASE_URL não definido")

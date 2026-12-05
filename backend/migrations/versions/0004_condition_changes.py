@@ -1,0 +1,36 @@
+"""stats: condition_changes (viradas de degradação e falha)
+
+Revision ID: 0004
+Revises: 0003
+Create Date: 2026-12-05 18:00:00
+"""
+from collections.abc import Sequence
+
+import sqlalchemy as sa
+from alembic import op
+
+revision: str = '0004'
+down_revision: str | None = '0003'
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
+
+
+def upgrade() -> None:
+    op.create_table('condition_changes',
+    sa.Column('id', sa.Integer(), autoincrement=True, nullable=False),
+    sa.Column('device_id', sa.String(length=32), nullable=False),
+    sa.Column('zone', sa.SmallInteger(), nullable=True),
+    sa.Column('condition', sa.String(length=16), nullable=False),
+    sa.Column('active', sa.Boolean(), nullable=False),
+    sa.Column('test', sa.Boolean(), nullable=False),
+    sa.Column('at', sa.DateTime(timezone=True), nullable=False),
+    sa.ForeignKeyConstraint(['device_id'], ['devices.id'], ),
+    sa.PrimaryKeyConstraint('id')
+    )
+    op.create_index('ix_condition_changes_lookup', 'condition_changes',
+                    ['device_id', 'condition', 'zone', 'at'], unique=False)
+
+
+def downgrade() -> None:
+    op.drop_index('ix_condition_changes_lookup', table_name='condition_changes')
+    op.drop_table('condition_changes')

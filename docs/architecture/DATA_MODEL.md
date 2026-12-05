@@ -82,6 +82,15 @@ erDiagram
     bool success
     jsonb detail "nunca senha"
   }
+  condition_changes {
+    int id PK
+    string device_id FK
+    smallint zone "null = central"
+    string condition "degraded | fault"
+    bool active
+    bool test
+    timestamptz at
+  }
 ```
 
 `commands` (FT-002) e `audit_log` guardam o usuário como texto (`requested_by`, `username`), sem
@@ -100,11 +109,12 @@ chave estrangeira: o histórico continua legível mesmo se a conta for desativad
 | Antirrepetição | Única `(incident_id, kind, zone, channel)` | RF-30 |
 | Senhas | Só hash Argon2id em `users.password_hash` | CA-8 da FT-003 |
 | Sessões | Só o hash do token em `user_sessions` | Vazamento do banco não entrega sessões válidas |
+| Tempo degradado e em falha | Viradas em `condition_changes`, gravadas ao processar `state` | O firmware não gera evento quando só essas flags mudam; base da FT-005 ([STATISTICS.md](STATISTICS.md)) |
 
 `commands` (FT-002): um registro por pedido de arme/desarme com status, motivo, horários de
 emissão, validade, repasse e conclusão e o estado efetivo informado pela central. Índice único
 parcial `uq_command_one_pending_per_device` impede dois comandos pendentes na mesma central.
 
-Tabelas futuras: `users`/`audit_log` (FT-003), `contacts` (FT-006).
+Tabelas futuras: `contacts` (FT-006).
 
 Migrações: toda alteração de modelo vem com migração Alembic (`uv run alembic revision --autogenerate`) revisada à mão.

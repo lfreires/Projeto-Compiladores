@@ -115,6 +115,7 @@ PROTECTED = [
     ("GET", "/api/stream"),
     ("GET", "/api/auth/me"),
     ("GET", "/api/audit"),
+    ("GET", "/api/stats"),
 ]
 
 

@@ -28,6 +28,9 @@ quando o Spec Definition Package completo for montado.
 | D-020 | Sessão em cookie HttpOnly no servidor, expira após 12 h sem uso | Aprovada |
 | D-021 | Contas criadas só por script; desarme pede a senha de novo | Aprovada |
 | D-022 | Papéis `admin` e `morador`: os dois armam e desarmam; só o admin vê diagnóstico e auditoria | Aprovada |
+| D-023 | Nas estatísticas, um disparo é um incidente (várias zonas no mesmo episódio contam 1; por zona, conta cada zona envolvida) | Aprovada |
+| D-024 | Eventos de teste ficam fora das estatísticas por padrão, com chave "Incluir testes" e aviso quando só há dados de teste | Aprovada |
+| D-025 | Período por atalhos (24 h, 7 dias, 30 dias) ou início/fim livres; gráficos por hora até 48 h, senão por dia, no fuso de São Paulo | Aprovada |
 
 ## Decisões pendentes
 
