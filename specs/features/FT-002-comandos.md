@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Status | IN_PROGRESS — as três frentes no `main`, validadas com o simulador; falta o ensaio na ESP32 (CA-7, CA-8, CA-10 e repetição de CA-1, CA-3 e CA-4 na placa) |
+| Status | DONE — as três frentes no `main`; critérios validados com o simulador e na ESP32 |
 | Requisitos | RF-13 (nenhum comando antigo após reboot), RF-18, RF-19, RF-20 (confirmação no painel; autenticação na FT-003) |
 | Contratos | [MQTT v1](../../contracts/mqtt/README.md) `cmd` e `cmd_result` (motivos padronizados na seção 5.6) · [API v0.2 — Comandos](../../contracts/api/README.md#comandos-ft-002) e fixtures em `contracts/api/examples/commands/` |
 | Depende de | FT-001 |
@@ -37,7 +37,7 @@ O `cmd_id` (UUID) é gerado pelo painel, o que torna o POST idempotente. `cmd` n
 | Frente | Branch | Arquivos/módulos (exclusivos) | Status |
 |---|---|---|---|
 | WS-A Backend + simulador | `ft-002/ws-a-backend` | `backend/**` (módulo `commands`), `tools/simulate_device.py`, `contracts/api/**` | DONE |
-| WS-B Firmware | `ft-002/ws-b-firmware` | `firmware/esp32/**` | DONE (bancada pendente) |
+| WS-B Firmware | `ft-002/ws-b-firmware` | `firmware/esp32/**` | DONE |
 | WS-C Painel | `ft-002/ws-c-frontend` | `frontend/**` | DONE |
 
 - **WS-A:** tabela `commands`; `POST /api/devices/{id}/commands`, `GET /api/devices/{id}/commands`,
@@ -56,13 +56,13 @@ O `cmd_id` (UUID) é gerado pelo painel, o que torna o POST idempotente. `cmd` n
 - [x] CA-4 `reply silent` → *sem confirmação* (`central_silent`) em ~3 s.
 - [x] CA-5 Gateway offline → *sem confirmação* (`gateway_silent`) em 15 s; ao voltar, nada é executado.
 - [x] CA-6 Mesmo `cmd_id` duas vezes → um único comando e uma única execução.
-- [ ] CA-7 Comando vencido publicado direto no broker → `EXPIRED`, nada executado.
-- [ ] CA-8 Relógio não sincronizado → `INVALID` (`clock_not_synced`) — teste unitário + bancada após boot.
+- [x] CA-7 Comando vencido publicado direto no broker → `EXPIRED`, nada executado.
+- [x] CA-8 Relógio não sincronizado → `INVALID` (`clock_not_synced`) — teste unitário + bancada após boot.
 - [x] CA-9 Segundo comando com outro pendente → 409.
-- [ ] CA-10 Após reset pelo watchdog, nenhum comando anterior é executado.
+- [x] CA-10 Após reset pelo watchdog, nenhum comando anterior é executado.
 - [x] CA-11 Nenhuma mensagem retida no tópico `cmd`.
 
-Marcados: verificados com o simulador no lugar da ESP32. CA-1, CA-3 e CA-4 ainda serão repetidos na placa.
+CA-1, CA-3, CA-4, CA-7, CA-8 e CA-10 verificados na ESP32; os demais, com o simulador no lugar da placa.
 
 ## Evidências
 | Data | Frente | Comando / procedimento | Resultado |
@@ -101,3 +101,10 @@ Marcados: verificados com o simulador no lugar da ESP32. CA-1, CA-3 e CA-4 ainda
 | 2026-12-04 | WS-C | Encerramento da frente | IN_REVIEW; revisão cruzada pendente. Integração feita com simulador, sem acionar ou gravar a ESP32; os ensaios físicos da WS-B continuam pendentes. Nenhum push, merge ou PR |
 | 2026-12-04 | WS-C | Revisão cruzada do painel | Aprovado sem achados bloqueantes |
 | 2026-12-04 | Integração | `git merge --no-ff ft-002/ws-c-frontend` no `main` | Sem conflitos; checks do painel repetidos no `main` |
+| 2026-12-05 | WS-B | `pio run -e debug -t upload` (firmware do `main`, `4411f97`) na ESP32 pela COM3; backend local com autenticação (FT-003) | Placa conectada ao broker por TLS (`boot_id=63`); comandos enviados pela API autenticada, `requested_by` = usuário |
+| 2026-12-05 | WS-B | Bancada: DISARM e ARM com `reply accept` | CA-1: `CONFIRMED` em 0,42 s (ARMADA → DESARMADA) e 0,34 s (DESARMADA → ARMADA) |
+| 2026-12-05 | WS-B | Bancada: `reply refuse` no console e DISARM | CA-3: `REFUSED` (`debug_refused`) em 0,30 s; central continuou ARMADA |
+| 2026-12-05 | WS-B | Bancada: `reply silent` no console e DISARM | CA-4: `NO_RESPONSE` (`central_silent`) em 3,45 s; central continuou ARMADA |
+| 2026-12-05 | WS-B | Bancada: DISARM com `expires_at` 9 min no passado publicado direto no broker (usuário `backend`) | CA-7: `cmd_result` `RECEIVED/EXPIRED`; nada executado, central ARMADA |
+| 2026-12-05 | WS-B | Bancada: reinício pela serial e ARM válido publicado 0,3 s após a inscrição em `cmd`, antes do NTP | CA-8: `RECEIVED/INVALID` (o único `INVALID` do guarda é `clock_not_synced`); nada executado |
+| 2026-12-05 | WS-B | Bancada: `hang` no console e DISARM pela API durante o travamento | DISARM → `NO_RESPONSE` (`gateway_silent`) em 15,55 s; reset `TASK_WDT` (`boot_id=64`), reconexão e inscrição sem receber nem executar o DISARM antigo. CA-10: central ARMADA |
