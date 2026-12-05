@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from fastapi import Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.config import get_settings
 from app.core.db import get_session, utcnow
@@ -13,6 +14,8 @@ from app.modules.auth.models import User
 
 COOKIE_NAME = "perimeter_session"
 COOKIE_PATH = "/api"
+# Token cuja validade foi renovada nesta requisição; o middleware põe o cookie na resposta.
+RENEWED_TOKEN = "renewed_session_token"
 
 _limiter = AttemptLimiter()
 
@@ -41,18 +44,56 @@ def clear_session_cookie(response: Response) -> None:
                            secure=get_settings().session_cookie_secure)
 
 
-async def current_user(request: Request, response: Response,
-                       session: AsyncSession = Depends(get_session)) -> User:
+async def authenticate(request: Request, session: AsyncSession) -> User:
     """Usuário da sessão do cookie; 401 se não houver sessão válida."""
     token = request.cookies.get(COOKIE_NAME)
-    resolved = await service.resolve_session(session, token, utcnow(), session_idle()) \
-        if token else None
+    resolved = (await service.resolve_session(session, token, utcnow(), session_idle())
+                if token else None)
     if resolved is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "não autenticado")
     user, renewed = resolved
     if renewed:
-        set_session_cookie(response, token)
+        setattr(request.state, RENEWED_TOKEN, token)
     return user
+
+
+async def current_user(request: Request, session: AsyncSession = Depends(get_session)) -> User:
+    return await authenticate(request, session)
+
+
+async def current_user_brief(
+        request: Request,
+        session: AsyncSession = Depends(get_session, scope="function")) -> User:
+    """Como current_user, mas devolve a conexão do banco antes da resposta (stream SSE)."""
+    return await authenticate(request, session)
+
+
+class SessionCookieRenewal:
+    """Middleware ASGI: leva a renovação da sessão para a resposta que de fato sai.
+
+    Rotas que devolvem a própria resposta (403, 409, 429), erros e o stream SSE não passam pelo
+    Response injetado; sem isto o banco renovaria a validade e o cookie não.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        state = scope.setdefault("state", {})
+
+        async def send_with_cookie(message: Message) -> None:
+            token = state.get(RENEWED_TOKEN)
+            if message["type"] == "http.response.start" and token:
+                carrier = Response()
+                set_session_cookie(carrier, token)
+                cookies = [h for h in carrier.raw_headers if h[0] == b"set-cookie"]
+                message["headers"] = [*message.get("headers", []), *cookies]
+            await send(message)
+
+        await self.app(scope, receive, send_with_cookie)
 
 
 async def require_admin(user: User = Depends(current_user)) -> User:

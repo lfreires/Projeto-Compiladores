@@ -126,12 +126,17 @@ async def _check_disarm_password(session: AsyncSession, limiter: AttemptLimiter,
                                  device_id: str) -> JSONResponse | None:
     """Confirmação autenticada do desarme (RF-20, D-021): resposta de recusa, ou None se ok."""
     keys = (user_key(user.username), ip_key(ip))
-    wait = limiter.retry_after(*keys)
+    wait = limiter.begin(*keys)
     if wait:
         return too_many_attempts(wait)
-    if auth.verify_user_password(user, body.password or ""):
+    try:
+        correct = auth.verify_user_password(user, body.password or "")
+    except BaseException:
+        limiter.end(*keys, failed=False)  # erro do servidor não é senha errada
+        raise
+    limiter.end(*keys, failed=not correct)
+    if correct:
         return None
-    limiter.record_failure(*keys)
     auth.audit(session, "disarm_password_failed", username=user.username, success=False,
                source_ip=ip, now=utcnow(), target=device_id, detail={"cmd_id": str(body.cmd_id)})
     await session.commit()

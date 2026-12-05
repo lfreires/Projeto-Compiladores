@@ -7,13 +7,21 @@ import logging
 from collections.abc import AsyncIterator
 
 from fastapi import Depends, FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from sse_starlette.sse import EventSourceResponse, ServerSentEvent
 
 from app.core.bus import bus
 from app.core.config import get_settings
 from app.core.db import SessionFactory, utcnow
 from app.modules.auth import service as auth_service
-from app.modules.auth.deps import COOKIE_NAME, current_user
+from app.modules.auth.deps import (
+    COOKIE_NAME,
+    SessionCookieRenewal,
+    current_user,
+    current_user_brief,
+)
 from app.modules.auth.router import router as auth_router
 from app.modules.commands.router import router as commands_router
 from app.modules.commands.service import expire_overdue
@@ -59,6 +67,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Sistema Perimétrico — API", version="0.3.0", lifespan=lifespan)
+app.add_middleware(SessionCookieRenewal)
 app.include_router(auth_router)
 # Tudo abaixo exige sessão (FT-003); papéis são conferidos dentro de cada rota.
 _logged_in = [Depends(current_user)]
@@ -66,6 +75,17 @@ app.include_router(devices_router, dependencies=_logged_in)
 app.include_router(events_router, dependencies=_logged_in)
 app.include_router(incidents_router, dependencies=_logged_in)
 app.include_router(commands_router, dependencies=_logged_in)
+
+
+# Campos de cada erro de validação devolvidos ao cliente. Ficam de fora `input` e `ctx`, que
+# repetem o que foi enviado: no login e no desarme isso incluiria a senha (CA-8).
+VALIDATION_ERROR_FIELDS = ("type", "loc", "msg")
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+    errors = [{k: e[k] for k in VALIDATION_ERROR_FIELDS if k in e} for e in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
 
 
 @app.get("/api/health", tags=["health"])  # público: sonda de infraestrutura
@@ -79,7 +99,9 @@ async def _session_still_valid(token: str) -> bool:
         return await auth_service.session_is_valid(session, token, utcnow())
 
 
-@app.get("/api/stream", tags=["realtime"], dependencies=_logged_in,
+# A conexão do banco usada para autenticar o stream volta ao pool antes de o canal abrir;
+# um canal aberto não pode segurar uma conexão (o pool é pequeno e os streams duram horas).
+@app.get("/api/stream", tags=["realtime"], dependencies=[Depends(current_user_brief)],
          responses={401: {"description": "Sem sessão"}})
 async def stream(request: Request) -> EventSourceResponse:
     """Server-Sent Events: avisa o painel que algo mudou para ele buscar os dados."""

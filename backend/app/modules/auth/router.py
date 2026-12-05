@@ -78,16 +78,20 @@ async def login(body: LoginIn, request: Request, response: Response,
     now, ip = utcnow(), client_ip(request)
     username = service.normalize_username(body.username)
     keys = (user_key(username), ip_key(ip))
-    wait = limiter.retry_after(*keys)
+    wait = limiter.begin(*keys)
     if wait:
         service.audit(session, "login_blocked", username=username, success=False, source_ip=ip,
                       now=now, detail={"retry_after_s": wait})
         await session.commit()
         return too_many_attempts(wait)
 
-    user = await service.authenticate(session, username, body.password)
+    try:
+        user = await service.authenticate(session, username, body.password)
+    except BaseException:
+        limiter.end(*keys, failed=False)  # erro do servidor não é senha errada
+        raise
+    limiter.end(*keys, failed=user is None)
     if user is None:
-        limiter.record_failure(*keys)
         service.audit(session, "login_failed", username=username, success=False, source_ip=ip,
                       now=now)
         await session.commit()

@@ -78,6 +78,23 @@ def test_keys_are_independent_and_any_blocked_key_blocks() -> None:
     assert limiter.retry_after("ip:10.0.0.1") > 0
 
 
+def test_checks_in_flight_count_against_the_limit() -> None:  # CA-3, pedidos simultâneos
+    limiter = AttemptLimiter(max_failures=2, window_s=100, clock=Clock())
+    assert limiter.begin("k") == 0
+    assert limiter.begin("k") == 0
+    assert limiter.begin("k") > 0  # duas conferências em andamento já ocupam o limite
+    limiter.end("k", failed=True)
+    limiter.end("k", failed=True)
+    assert limiter.begin("k") == 100  # agora é a janela das falhas
+
+
+def test_successful_check_releases_its_reservation() -> None:
+    limiter = AttemptLimiter(max_failures=1, window_s=100, clock=Clock())
+    assert limiter.begin("user:ana", "ip:1") == 0
+    limiter.end("user:ana", "ip:1", failed=False)
+    assert limiter.begin("user:ana", "ip:1") == 0
+
+
 # --- rotas sem sessão (não tocam no banco: sem cookie, recusa antes) -------------------------
 
 @pytest.fixture
