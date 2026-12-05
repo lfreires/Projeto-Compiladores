@@ -114,4 +114,3 @@ async def test_documented_sql_matches_mixed_test_and_real_reports(env, monkeypat
         api = from_api(await stats(env["factory"], **args))
         async with env["factory"]() as session:
             assert await documented(session, **args) == api
-
