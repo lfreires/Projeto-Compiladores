@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import admin from '../../../contracts/api/examples/auth/me.admin.json'
 import resident from '../../../contracts/api/examples/auth/me.morador.json'
 import records from '../../../contracts/api/examples/auth/audit.list.json'
+import maintenance from '../../../contracts/api/examples/device.maintenance.json'
 import { AppRoutes } from './AppRoutes'
 import { MobileNav } from './MobileNav'
 import { Sidebar } from './Sidebar'
@@ -12,6 +13,7 @@ import { queryKeys } from '../api/queries'
 import { ApiError } from '../api/errors'
 import { expireSession, resumeSession } from '../api/session'
 import { AuditTable } from '../features/audit/AuditTable'
+import { navigationSearch } from './navigation'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -56,8 +58,59 @@ it.each([admin, resident])('menu móvel e lateral respeitam o papel $role', (use
     </>,
   )
   expect(html.includes('Auditoria')).toBe(user.role === 'admin')
+  expect(html.includes('Diagnóstico')).toBe(user.role === 'admin')
   expect(html).toContain(user.display_name)
   expect(html).toContain('Sair')
+  client.clear()
+})
+it('morador acessa Diagnóstico direto sem montar consultas da central nem ler diag em cache', () => {
+  const client = new QueryClient()
+  client.setQueryData(queryKeys.me, resident)
+  client.setQueryData(queryKeys.devices, [maintenance])
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  const html = render('/diagnostico', client)
+  expect(html).toContain('Sem permissão')
+  expect(html).not.toContain('176,9 kB')
+  expect(client.getQueryState(queryKeys.device('central-01'))).toBeUndefined()
+  expect(fetch).not.toHaveBeenCalled()
+  client.clear()
+})
+it.each([maintenance.diag, null])('admin acessa Diagnóstico com e sem diag', (diag) => {
+  const client = new QueryClient()
+  client.setQueryData(queryKeys.me, admin)
+  client.setQueryData(queryKeys.devices, [maintenance])
+  client.setQueryData(queryKeys.device('central-01'), { ...maintenance, diag })
+  const html = render('/diagnostico', client)
+  expect(html).toContain(diag ? '176,9 kB' : 'Aguardando diagnóstico')
+  expect(html).toContain('Watchdog de tarefa')
+  expect(html).not.toContain('Sem permissão')
+  client.clear()
+})
+it('links dos menus só levam central e parâmetros de fixtures', () => {
+  const search =
+    '?device_id=central-sim&fixture=maintenance&command=refuse&login=blocked&disarm=blocked&zone=2&type=fault&period=7d&start=2026-12-01T00:00:00Z&end=2026-12-05T00:00:00Z&include_test=false'
+  expect(navigationSearch(search)).toBe(
+    '?device_id=central-sim&fixture=maintenance&command=refuse&login=blocked&disarm=blocked',
+  )
+  expect(navigationSearch('?zone=2')).toBe('')
+  const client = new QueryClient()
+  client.setQueryData(queryKeys.me, admin)
+  const html = render(
+    `/historico${search}`,
+    client,
+    <>
+      <Sidebar />
+      <MobileNav open onNavigate={() => {}} />
+    </>,
+  )
+  expect(html).toContain('device_id=central-sim')
+  expect(html).toContain('fixture=maintenance')
+  for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
+    const params = new URL(href.replaceAll('&amp;', '&'), 'http://test').searchParams
+    for (const key of ['zone', 'type', 'period', 'start', 'end', 'include_test'])
+      expect(params.has(key)).toBe(false)
+  }
   client.clear()
 })
 it('acesso direto de morador à auditoria mostra sem permissão e nunca a tabela', () => {

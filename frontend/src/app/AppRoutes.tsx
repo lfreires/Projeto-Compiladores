@@ -8,6 +8,8 @@ import { History } from '../features/history/History'
 import { Audit } from '../features/audit/Audit'
 import { lazy, Suspense } from 'react'
 import { LoadingState } from '../components/LoadingState'
+import { DiagnosticsAccess } from './DiagnosticsAccess'
+import { Diagnostics } from '../features/diagnostics/Diagnostics'
 
 const Statistics = lazy(() =>
   import('../features/statistics/Statistics').then((module) => ({ default: module.Statistics })),
@@ -30,6 +32,11 @@ export function AppRoutes() {
                 </Suspense>
               }
             />
+          </Route>
+          <Route element={<DiagnosticsAccess />}>
+            <Route element={<DeviceWorkspace />}>
+              <Route path="diagnostico" element={<Diagnostics />} />
+            </Route>
           </Route>
           <Route path="auditoria" element={<Audit />} />
         </Route>

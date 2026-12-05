@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router'
-import { navigationFor } from './navigation'
+import { navigationFor, navigationSearch } from './navigation'
 import { useMe } from '../api/queries'
 import { UserMenu } from './UserMenu'
 
@@ -20,7 +20,7 @@ export function MobileNav({ open, onNavigate }: { open: boolean; onNavigate: () 
             end
             key={to}
             onClick={onNavigate}
-            to={`${to}${location.search}`}
+            to={`${to}${navigationSearch(location.search)}`}
             className={({ isActive }) =>
               `rounded-lg px-4 py-3 text-sm ${isActive ? 'bg-muted font-semibold' : ''}`
             }

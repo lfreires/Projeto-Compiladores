@@ -1,6 +1,6 @@
 import { NavLink, useLocation } from 'react-router'
 import { Activity, Shield } from 'lucide-react'
-import { navigationFor } from './navigation'
+import { navigationFor, navigationSearch } from './navigation'
 import { useMe } from '../api/queries'
 
 export function Sidebar() {
@@ -23,7 +23,7 @@ export function Sidebar() {
         {navigationFor(me.data?.role).map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
-            to={`${to}${location.search}`}
+            to={`${to}${navigationSearch(location.search)}`}
             end
             className={({ isActive }) =>
               `flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium ${
