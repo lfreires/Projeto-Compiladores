@@ -48,6 +48,7 @@ Os botões físicos continuam sendo as zonas 1–4 (D-026). Todo retrato simulad
 ## Evidências
 | Data | Frente | Comando / procedimento | Resultado |
 |---|---|---|---|
+| 2026-12-07 | WS-C | Ajustes da revisão; `cd frontend`; `pnpm lint`; `pnpm test`; `pnpm build` | Aprovados: Prettier/ESLint sem avisos, 212 testes em 14 arquivos e build. Diagnóstico vazio informa envio a cada 30 segundos. Histórico, Auditoria e Diagnóstico carregados sob demanda, com fallback e proteções preservadas; testes aguardam as telas e conferem papel, central e filtros. JS principal de 515,87 para 504,22 kB (161,65 kB gzip); arquivos separados de Histórico 2,68 kB, Auditoria 2,14 kB e Diagnóstico 6,00 kB. O aviso de chunk acima de 500 kB permanece, sem alterar o limite. Sem nova dependência ou alteração de contrato. |
 | 2026-12-05 | WS-A | `uv run ruff check . ../tools`; `uv run pytest` com `TEST_DATABASE_URL`; OpenAPI regenerado (v0.5.0) | ruff limpo; 186 testes. Novos: `fault_active` guardado e devolvido em `fault` (início e fim), fixtures `device.maintenance.json` e `events.faults.json` validadas |
 | 2026-12-05 | WS-C | Branch `ft-004/ws-c-frontend` criada de `7d3be56`; `cd frontend`; `pnpm install`; `pnpm gen:api` e comparação SHA-256 antes/depois da geração final | `EventOut.fault_active` presente, API v0.5; geração idempotente (SHA-256 `22CDA081F22F5E12BCD9CDCCCB1D2EDF8CABFE83F5E847685B9610F1738E5945`). Sem dependências novas nem alterações de contrato. |
 | 2026-12-05 | WS-C | `cd frontend`; `pnpm lint` | Aprovado: Prettier e ESLint, sem avisos. |

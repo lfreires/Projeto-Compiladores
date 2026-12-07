@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToPipeableStream, renderToStaticMarkup } from 'react-dom/server'
+import { PassThrough } from 'node:stream'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import admin from '../../../contracts/api/examples/auth/me.admin.json'
@@ -19,13 +20,29 @@ afterEach(() => {
   vi.unstubAllGlobals()
   resumeSession()
 })
-function render(path: string, client: QueryClient, content = <AppRoutes />) {
+function tree(path: string, client: QueryClient, content = <AppRoutes />) {
   vi.stubGlobal('document', { documentElement: { classList: { contains: () => true } } })
-  return renderToStaticMarkup(
+  return (
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>{content}</MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
+}
+function render(path: string, client: QueryClient, content = <AppRoutes />) {
+  return renderToStaticMarkup(tree(path, client, content))
+}
+function renderAsync(path: string, client: QueryClient) {
+  return new Promise<string>((resolve, reject) => {
+    const output = new PassThrough()
+    let html = ''
+    output.on('data', (chunk: Buffer) => (html += chunk.toString()))
+    output.on('end', () => resolve(html))
+    output.on('error', reject)
+    const stream = renderToPipeableStream(tree(path, client), {
+      onAllReady: () => stream.pipe(output),
+      onError: reject,
+    })
+  })
 }
 
 it('não mostra dados em cache antes de verificar a sessão', () => {
@@ -76,15 +93,26 @@ it('morador acessa Diagnóstico direto sem montar consultas da central nem ler d
   expect(fetch).not.toHaveBeenCalled()
   client.clear()
 })
-it.each([maintenance.diag, null])('admin acessa Diagnóstico com e sem diag', (diag) => {
+it.each([maintenance.diag, null])('admin acessa Diagnóstico com e sem diag', async (diag) => {
   const client = new QueryClient()
   client.setQueryData(queryKeys.me, admin)
   client.setQueryData(queryKeys.devices, [maintenance])
   client.setQueryData(queryKeys.device('central-01'), { ...maintenance, diag })
-  const html = render('/diagnostico', client)
+  const html = await renderAsync('/diagnostico', client)
   expect(html).toContain(diag ? '176,9 kB' : 'Aguardando diagnóstico')
   expect(html).toContain('Watchdog de tarefa')
   expect(html).not.toContain('Sem permissão')
+  if (!diag) expect(html).toContain('O diagnóstico chega a cada 30 segundos.')
+  client.clear()
+})
+it('Histórico carregado sob demanda preserva a central e os filtros da URL', async () => {
+  const client = new QueryClient()
+  client.setQueryData(queryKeys.me, admin)
+  client.setQueryData(queryKeys.devices, [maintenance])
+  const html = await renderAsync('/historico?device_id=central-01&period=custom', client)
+  expect(html).toContain('Histórico de eventos')
+  expect(html).toContain('Escolha o intervalo')
+  expect(html).toContain('central-01')
   client.clear()
 })
 it('links dos menus só levam central e parâmetros de fixtures', () => {
@@ -113,24 +141,24 @@ it('links dos menus só levam central e parâmetros de fixtures', () => {
   }
   client.clear()
 })
-it('acesso direto de morador à auditoria mostra sem permissão e nunca a tabela', () => {
+it('acesso direto de morador à auditoria mostra sem permissão e nunca a tabela', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } })
   client.setQueryData(queryKeys.me, resident)
   client
     .getQueryCache()
     .build(client, { queryKey: queryKeys.audit(50) })
     .setState({ status: 'error', error: new ApiError(403, 'Sem permissão.') })
-  const html = render('/auditoria', client)
+  const html = await renderAsync('/auditoria', client)
   expect(html).toContain('Sem permissão')
   expect(html).not.toContain('<table')
   client.clear()
 })
-it('admin acessa auditoria mesmo sem centrais cadastradas', () => {
+it('admin acessa auditoria mesmo sem centrais cadastradas', async () => {
   const client = new QueryClient()
   client.setQueryData(queryKeys.me, admin)
   client.setQueryData(queryKeys.audit(50), records)
   client.setQueryData(queryKeys.devices, [])
-  const html = render('/auditoria', client)
+  const html = await renderAsync('/auditoria', client)
   expect(html).toContain('<table')
   expect(html).toContain('Senha incorreta no desarme')
   expect(html).not.toContain('Nenhuma central cadastrada')

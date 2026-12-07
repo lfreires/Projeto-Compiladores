@@ -30,7 +30,7 @@ export function Diagnostics() {
           ) : (
             <EmptyState
               title="Aguardando diagnóstico"
-              detail="O diagnóstico chega a cada minuto. Aguarde o próximo envio do gateway."
+              detail="O diagnóstico chega a cada 30 segundos. Aguarde o próximo envio do gateway."
             />
           )}
           <GatewayIdentity device={device.data} />
