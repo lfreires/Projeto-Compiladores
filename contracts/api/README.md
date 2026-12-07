@@ -1,6 +1,6 @@
 # Contrato da API (REST + SSE) — v0.5
 
-**Status:** v0.4 = FT-001 + comandos (FT-002) + autenticação (FT-003) + histórico e estatísticas (FT-005) + falhas e manutenção (FT-004) · **Especificação formal:** [`openapi.json`](openapi.json) · **Exemplos/fixtures:** [`examples/`](examples/)
+**Status:** v0.5 = FT-001 + comandos (FT-002) + autenticação (FT-003) + histórico e estatísticas (FT-005) + falhas e manutenção (FT-004) · **Especificação formal:** [`openapi.json`](openapi.json) · **Exemplos/fixtures:** [`examples/`](examples/)
 
 Consumido pelo painel React. O `openapi.json` é **gerado pelo backend** e versionado como contrato:
 mudanças nele exigem coordenação (regra R2 de `docs/engineering/ENGINEERING_GUIDELINES.md`) e regeneração dos tipos do front.
