@@ -20,7 +20,9 @@ arme/desarme, sem exigir mudanças no gateway, no contrato MQTT, no backend ou n
 ## 2. Ligações físicas
 
 Níveis de 3,3 V nas duas placas (RNF-09). Pinos da ESP32 em
-[`docs/hardware/ESP32_PINOUT.md`](../../docs/hardware/ESP32_PINOUT.md).
+[`docs/hardware/ESP32_PINOUT.md`](../../docs/hardware/ESP32_PINOUT.md); lado da Basys 3 e diagramas de
+ligação em [`docs/hardware/BASYS3_PINOUT.md`](../../docs/hardware/BASYS3_PINOUT.md). Implementação em VHDL:
+[`fpga/basys3`](../../fpga/basys3/README.md).
 
 | Sinal | ESP32 | Sentido | Regra |
 |---|---|---|---|

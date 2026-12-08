@@ -63,7 +63,7 @@ interno. Sair encerra a sessão no servidor antes de limpar o cache. O erro do S
 | `DISPARO` | Disparo | alarm | `BellRing` |
 
 Zonas exibem nome e sensores (`src/lib/zones.ts`): Z1 Presença + Óptico; Z2 Porta (reed) +
-Ultrassom; Z3 Vibração + Pressão; Z4 Som + Toque.
+Ultrassom; Z3 Vibração + IR; Z4 Som + Toque.
 
 Manutenção usa os campos reportados: `state=ISOLADA` indica cobertura reduzida; `fault` mostra
 "Em falha" e `deg` mostra "Degradada", com selos cumulativos em tom `warning`. `AL_DEG` mantém

@@ -17,6 +17,7 @@ Uma feature só sai de `DRAFT` com spec suficiente, contratos estáveis e crité
 | [FT-008](features/FT-008-infra-gcp.md) | Infraestrutura na GCP | FT-001, FT-003 | P-03 | DRAFT |
 | [FT-009](features/FT-009-interface-fpga.md) | Interface FPGA ↔ ESP32 | FT-001 | — (D-027) | IN_PROGRESS |
 | [FT-010](features/FT-010-repositorio-ci.md) | Repositório no GitHub e CI | — | — | READY |
+| [FT-011](features/FT-011-central-fpga.md) | Central perimetral na Basys 3 (VHDL) | FT-009 | — (D-028, D-029) | IN_PROGRESS |
 
 ## Mapa de paralelismo
 
@@ -34,6 +35,7 @@ flowchart LR
   F5 --> F7
   F3 --> F8[FT-008]
   F10[FT-010]
+  F9 --> F11[FT-011]
 ```
 
 - Dentro da FT-001: WS-C (painel) ∥ WS-A → WS-B (backend/simulador e depois firmware).

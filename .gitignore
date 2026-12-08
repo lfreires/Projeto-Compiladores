@@ -34,3 +34,10 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Saidas do Vivado (projeto, bitstream e relatorios)
+fpga/basys3/build/
+*.jou
+*.str
+vivado*.log
+.Xil/

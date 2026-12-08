@@ -27,7 +27,7 @@ Central residencial de quatro zonas com:
 |---|---|---|
 | Z1 | P — PIR HC-SR501 | O — óptico/IR (FC-51 ou TCRT5000 + LM393) |
 | Z2 | R — reed switch | U — ultrassônico HC-SR04 |
-| Z3 | V — vibração SW-420 | F — força FSR402 + LM393 |
+| Z3 | V — vibração SW-420 | I — infravermelho reflexivo FC-51/TCRT5000 (saída ativa em 0) |
 | Z4 | M — microfone KY-038 | C — capacitivo TTP223 |
 
 ## 4. Usuários

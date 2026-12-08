@@ -33,6 +33,8 @@ quando o Spec Definition Package completo for montado.
 | D-025 | Período por atalhos (24 h, 7 dias, 30 dias) ou início/fim livres; gráficos por hora até 48 h, senão por dia, no fuso de São Paulo | Aprovada |
 | D-026 | Cenários de teste avançados (falha, isolamento, degradação, simultâneos, recuperação) só pelo console serial; os 4 botões seguem sendo as zonas (resolve P-07) | Aprovada |
 | D-027 | Interface FPGA ↔ ESP32: UART para os dados + GPIOs dedicados (`HEARTBEAT`, `EN_RESET`, `MODO_DEGRADADO`) (resolve P-02) | Aprovada |
+| D-028 | Projeto da Basys 3 no repositório: Block Design oficial gerado por script Tcl (módulos VHDL como blocos), top em VHDL com as mesmas ligações para a simulação com GHDL no CI (FT-011) | Aprovada |
+| D-029 | Zona 3 passa a ser vibração (SW-420) + infravermelho reflexivo (FC-51/TCRT5000, saída ativa em 0), no lugar do sensor de força | Aprovada |
 
 ## Decisões pendentes
 
