@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "app_config.h"
+#include "debug_scenarios.h"
 #include "domain.h"
 #include "event_source.h"
 #include "gateway.h"
@@ -40,19 +41,6 @@ char pending_reason[REASON_MAX_LEN];
 // Como a central simulada responde a comandos (D-017). Padrão: aceitar.
 enum class ReplyMode : uint8_t { Accept, Refuse, Silent };
 ReplyMode reply_mode = ReplyMode::Accept;
-
-// Flags coerentes com o estado, só para o retrato ficar legível no painel. Não é regra de MEF:
-// a central real informará os próprios valores.
-ZoneReport fixture_zone(ZoneState state) {
-  const bool alarm =
-      state == ZoneState::Confirma || state == ZoneState::AlNormal || state == ZoneState::AlDeg;
-  const bool degraded = state == ZoneState::AlDeg || state == ZoneState::Isolada;
-  return {state, alarm, degraded, false, SensorReading::Unknown, SensorReading::Unknown};
-}
-
-void set_all_zones(ZoneState state) {
-  for (ZoneReport& zone : report.zones) zone = fixture_zone(state);
-}
 
 void publish(const char* reason) {
   SourceReport source{report, Origin::Debug, true, {}};
@@ -116,72 +104,6 @@ bool parse_reply_mode(const char* text, ReplyMode* mode) {
   return true;
 }
 
-bool parse_zone(const char* text, uint8_t* zone) {
-  const long value = text ? strtol(text, nullptr, 10) : 0;
-  if (value < 1 || value > ZONE_COUNT) return false;
-  *zone = static_cast<uint8_t>(value);
-  return true;
-}
-
-bool parse_on_off(const char* text, bool* value) {
-  if (text == nullptr) return false;
-  if (strcmp(text, "on") == 0) {
-    *value = true;
-  } else if (strcmp(text, "off") == 0) {
-    *value = false;
-  } else {
-    return false;
-  }
-  return true;
-}
-
-// Estado de repouso de uma zona para o estado atual da central (desarmada → MONITORA).
-ZoneState resting_state() {
-  return report.central == CentralState::Desarmada ? ZoneState::Monitora : ZoneState::Vigia;
-}
-
-// MODO_DEGRADADO simulado: alguma zona isolada, degradada ou em falha (FT-004).
-void refresh_degraded() {
-  bool degraded = false;
-  for (const ZoneReport& zone : report.zones) {
-    degraded = degraded || zone.deg || zone.fault || zone.state == ZoneState::Isolada;
-  }
-  report.degraded = degraded;
-}
-
-// Troca o estado da zona mantendo a falha, que é independente do estado (sinal F_Z).
-void set_zone_keeping_fault(uint8_t zone, ZoneState state) {
-  const bool fault = report.zones[zone - 1].fault;
-  report.zones[zone - 1] = fixture_zone(state);
-  report.zones[zone - 1].fault = fault;
-}
-
-// Cenários da FT-004 (D-026). Devolve false se a linha não for um cenário válido.
-bool run_scenario(const char* cmd, const char* arg1, const char* arg2) {
-  uint8_t zone = 0;
-  bool on = true;
-  if (strcmp(cmd, "fault") == 0 && parse_zone(arg1, &zone) && parse_on_off(arg2, &on)) {
-    report.zones[zone - 1].fault = on;
-  } else if (strcmp(cmd, "isolate") == 0 && parse_zone(arg1, &zone) &&
-             (arg2 == nullptr || parse_on_off(arg2, &on))) {
-    set_zone_keeping_fault(zone, on ? ZoneState::Isolada : resting_state());
-  } else if (strcmp(cmd, "scenario") == 0 && arg1 != nullptr &&
-             strcmp(arg1, "simultaneous") == 0) {
-    set_zone_keeping_fault(1, ZoneState::AlNormal);
-    set_zone_keeping_fault(2, ZoneState::AlNormal);
-  } else if (strcmp(cmd, "scenario") == 0 && arg1 != nullptr && strcmp(arg1, "degraded") == 0 &&
-             parse_zone(arg2, &zone)) {
-    set_zone_keeping_fault(zone, ZoneState::AlDeg);
-  } else if (strcmp(cmd, "recover") == 0) {
-    set_all_zones(resting_state());
-  } else {
-    return false;
-  }
-  refresh_degraded();
-  publish("debug_scenario");
-  return true;
-}
-
 // Executa uma linha do console. Comandos mudam o retrato e o publicam inteiro.
 void execute(char* text) {
   char* save = nullptr;
@@ -194,23 +116,23 @@ void execute(char* text) {
   ZoneState zone_state;
   CentralState central_state;
 
-  if (strcmp(cmd, "press") == 0 && parse_zone(arg1, &zone)) {
-    report.zones[zone - 1] = fixture_zone(ZoneState::AlNormal);
+  if (strcmp(cmd, "press") == 0 && debug_parse_zone(arg1, &zone)) {
+    report.zones[zone - 1] = debug_fixture_zone(ZoneState::AlNormal);
     publish("debug_console");
-  } else if (strcmp(cmd, "zone") == 0 && parse_zone(arg1, &zone) && arg2 &&
+  } else if (strcmp(cmd, "zone") == 0 && debug_parse_zone(arg1, &zone) && arg2 &&
              zone_state_parse(arg2, &zone_state)) {
-    report.zones[zone - 1] = fixture_zone(zone_state);
+    report.zones[zone - 1] = debug_fixture_zone(zone_state);
     publish("debug_console");
   } else if (strcmp(cmd, "central") == 0 && arg1 && central_state_parse(arg1, &central_state)) {
     report.central = central_state;
     publish("debug_console");
   } else if (strcmp(cmd, "arm") == 0) {
     report.central = CentralState::Armada;
-    set_all_zones(ZoneState::Vigia);
+    debug_set_all_zones(&report, ZoneState::Vigia);
     publish("debug_console");
   } else if (strcmp(cmd, "disarm") == 0) {
     report.central = CentralState::Desarmada;
-    set_all_zones(ZoneState::Monitora);
+    debug_set_all_zones(&report, ZoneState::Monitora);
     publish("debug_console");
   } else if (strcmp(cmd, "degraded") == 0 && arg1 &&
              (strcmp(arg1, "on") == 0 || strcmp(arg1, "off") == 0)) {
@@ -220,8 +142,8 @@ void execute(char* text) {
     Serial.printf("central respondera: %s\n", arg1);
   } else if (strcmp(cmd, "hang") == 0) {
     gateway_request_hang();
-  } else if (run_scenario(cmd, arg1, arg2)) {
-    // cenário já publicou o retrato
+  } else if (debug_apply_scenario(&report, cmd, arg1, arg2)) {
+    publish("debug_scenario");
   } else if (strcmp(cmd, "status") == 0) {
     print_status();
   } else if (strcmp(cmd, "help") == 0) {
@@ -258,7 +180,7 @@ void poll_buttons(uint32_t now) {
       button.stable_level = raw;
       if (raw == LOW) {  // pressionado (pull-up: botão leva o pino ao GND)
         ESP_LOGI(TAG, "button zone=%u", i + 1);
-        report.zones[i] = fixture_zone(ZoneState::AlNormal);
+        report.zones[i] = debug_fixture_zone(ZoneState::AlNormal);
         publish("debug_button");
       }
     }
@@ -276,7 +198,7 @@ void answer_command(const CommandRequest& request) {
   if (reply_mode == ReplyMode::Accept) {
     const bool arm = request.type == CommandType::Arm;
     report.central = arm ? CentralState::Armada : CentralState::Desarmada;
-    set_all_zones(arm ? ZoneState::Vigia : ZoneState::Monitora);
+    debug_set_all_zones(&report, arm ? ZoneState::Vigia : ZoneState::Monitora);
     publish("debug_command");  // o novo retrato segue antes do resultado
     result.outcome = CommandOutcome::Confirmed;
   } else {
@@ -317,7 +239,7 @@ void debug_source_start() {
   // Retrato inicial: central armada vigiando as quatro zonas.
   report.central = CentralState::Armada;
   report.degraded = false;
-  set_all_zones(ZoneState::Vigia);
+  debug_set_all_zones(&report, ZoneState::Vigia);
   publish("debug_boot");
 
   xTaskCreatePinnedToCore(debug_task, "debug_source", DEBUG_TASK_STACK_BYTES, nullptr,
