@@ -30,10 +30,10 @@ flowchart LR
     GW -->|Wi-Fi| NUVEM["Broker MQTT → backend → painel web"]
 ```
 
-Visão geral da montagem (todos os sinais; a alimentação de cada módulo está nas figuras de cada
-Pmod, nas seções 3 a 5):
+Montagem completa: as quatro montagens das seções 3 a 5 numa figura só, todas ligadas à mesma
+Basys 3 (cada figura de seção mostra o mesmo trecho em tamanho maior):
 
-![Visão geral da montagem](img/visao_geral.svg)
+![Montagem completa](img/visao_geral.svg)
 
 A FPGA é a autoridade: o alarme local funciona mesmo sem a ESP32. A ESP32 só transmite o retrato
 completo da central e repassa os pedidos de arme/desarme do painel.

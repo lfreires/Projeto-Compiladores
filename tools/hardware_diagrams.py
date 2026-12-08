@@ -29,6 +29,7 @@ SIGNAL = ["#1e88e5", "#43a047", "#8e24aa", "#00acc1", "#f9a825", "#ec407a", "#6d
 MOD_Y, MOD_H = 100, 92  # módulos; os pinos saem embaixo, em y = 202
 BOARD = (500, 225, 770, 300)  # protoboard: x, y, largura, altura
 BUS_Y = {"5v": 252, "gnd": 280, "3v3": 308}
+ASM_BUS_Y = {"5v": 252, "3v3": 280, "gnd": 308}  # na montagem completa o 3,3 V fica acima do GND
 BUS_X = (515, 1262)
 LANE_Y0, LANE_STEP = 548, 15  # faixas horizontais dos fios de sinal
 PMOD_X, PMOD_ROW = 84, (730, 766)  # pino 1 e as duas fileiras do conector
@@ -56,6 +57,11 @@ class Fig:
     at: dict[str, tuple[float, float]] = field(default_factory=dict)
     lanes: list[tuple[float, str, str, str]] = field(default_factory=list)
     next_x: float = BUS_X[0]
+    assembly: bool = False  # True = trecho da montagem completa (sem conector próprio)
+    bus_y: dict[str, float] = field(default_factory=lambda: dict(BUS_Y))
+    side_x: float = 20  # coluna da tabela e das observações
+    note_y: float = 0
+    rails: list[str] = field(default_factory=list)
 
     def add(self, svg: str) -> None:
         self.body.append(svg)
@@ -99,7 +105,7 @@ class Fig:
     def drop(self, anchor: str, bus: str, color: str) -> None:
         """Pino de módulo descendo reto até o barramento."""
         x, y = self.at[anchor]
-        self.path([(x, y), (x, BUS_Y[bus])], color)
+        self.path([(x, y), (x, self.bus_y[bus])], color)
 
     def signal(self, name: str, target: str, color: str) -> None:
         """Sinal do Pmod (pino lido do XDC) até uma âncora; o traçado sai em _route_signals."""
@@ -124,6 +130,9 @@ class Fig:
 
     def pmod_power(self, rails: list[str]) -> None:
         """GND/3V3 da fileira de baixo do Pmod contornam por baixo e sobem pela direita."""
+        if self.assembly:  # a montagem completa liga a alimentação pelo conector central
+            self.rails = rails
+            return
         routes = {
             "3v3": (f"{self.pmod}_3V3", 832, 1280, RED),
             "gnd": (f"{self.pmod}_GND", 848, 1298, BLACK),
@@ -134,7 +143,7 @@ class Fig:
             self.path([(px, py), (px, y), (x, y), (x, BUS_Y[rail]), (BUS_X[1], BUS_Y[rail])], color)
 
 
-def legend() -> str:
+def legend(h: float = H) -> str:
     out, x = [], 24
     for color, label in (
         (RED, "3,3 V"),
@@ -143,8 +152,8 @@ def legend() -> str:
         (SIGNAL[0], "sinal (uma cor por fio)"),
     ):
         out.append(
-            f'<line x1="{x}" y1="{H - 16}" x2="{x + 28}" y2="{H - 16}" stroke="{color}" '
-            f'stroke-width="6" stroke-linecap="round"/><text x="{x + 36}" y="{H - 11}" '
+            f'<line x1="{x}" y1="{h - 16}" x2="{x + 28}" y2="{h - 16}" stroke="{color}" '
+            f'stroke-width="6" stroke-linecap="round"/><text x="{x + 36}" y="{h - 11}" '
             f'font-size="13" fill="#37474f">{label}</text>'
         )
         x += 56 + len(label) * 7.5
@@ -156,6 +165,32 @@ def legend() -> str:
 
 def pmod(fig: Fig, used: dict[str, str]) -> None:
     """Conector Pmod 2x6 e a tabela dos pinos usados. used: sinal -> onde liga."""
+    name = fig.pmod
+    if not fig.assembly:
+        pmod_connector(fig)
+    rows = sorted(
+        ((p, f, s) for s, (p, f) in fig.pins.items() if p.startswith(name) and s in used),
+        key=lambda r: int(r[0][len(name) :]),
+    )
+    x0 = fig.side_x
+    fig.note_y = 100 + 44 + 24 * len(rows) + 14
+    fig.add(
+        f'<rect x="{x0}" y="100" width="450" height="{44 + 24 * len(rows)}" rx="10" fill="#fff" '
+        f'stroke="#cfd8dc"/><text x="{x0 + 16}" y="128" font-size="13" font-weight="700" '
+        f'fill="#37474f">Pino<tspan x="{x0 + 76}">FPGA</tspan><tspan x="{x0 + 130}">Sinal no '
+        f'VHDL</tspan><tspan x="{x0 + 262}">Liga em</tspan></text>'
+    )
+    for i, (p, f, s) in enumerate(rows):
+        fig.add(
+            f'<text x="{x0 + 16}" y="{154 + 24 * i}" font-size="13.5" fill="#263238">'
+            f'<tspan font-weight="700">{p}</tspan><tspan x="{x0 + 76}">{f}</tspan>'
+            f'<tspan x="{x0 + 130}" font-family="Consolas, monospace">{s}</tspan>'
+            f'<tspan x="{x0 + 262}">{used[s]}</tspan></text>'
+        )
+
+
+def pmod_connector(fig: Fig) -> None:
+    """Conector Pmod 2x6 visto de frente, embaixo à esquerda da figura."""
     name = fig.pmod
     fig.add(
         f'<rect x="20" y="680" width="450" height="135" rx="14" fill="#2e5a3a"/>'
@@ -179,23 +214,6 @@ def pmod(fig: Fig, used: dict[str, str]) -> None:
                 f'<text x="{x - 17}" y="{row + 4}" font-size="{12 if isinstance(n, int) else 9.5}" '
                 f'font-weight="700" fill="#fff" text-anchor="end">{n}</text>'
             )
-    rows = sorted(
-        ((p, f, s) for s, (p, f) in fig.pins.items() if p.startswith(name) and s in used),
-        key=lambda r: int(r[0][len(name) :]),
-    )
-    fig.add(
-        f'<rect x="20" y="100" width="450" height="{44 + 24 * len(rows)}" rx="10" fill="#fff" '
-        f'stroke="#cfd8dc"/><text x="36" y="128" font-size="13" font-weight="700" fill="#37474f">'
-        f'Pino<tspan x="96">FPGA</tspan><tspan x="150">Sinal no VHDL</tspan>'
-        f'<tspan x="282">Liga em</tspan></text>'
-    )
-    for i, (p, f, s) in enumerate(rows):
-        fig.add(
-            f'<text x="36" y="{154 + 24 * i}" font-size="13.5" fill="#263238">'
-            f'<tspan font-weight="700">{p}</tspan><tspan x="96">{f}</tspan>'
-            f'<tspan x="150" font-family="Consolas, monospace">{s}</tspan>'
-            f'<tspan x="282">{used[s]}</tspan></text>'
-        )
 
 
 def breadboard(fig: Fig, buses: dict[str, str]) -> None:
@@ -207,7 +225,7 @@ def breadboard(fig: Fig, buses: dict[str, str]) -> None:
     )
     colors = {"5v": ORANGE, "gnd": "#1565c0", "3v3": RED}
     for bus, label in buses.items():
-        by = BUS_Y[bus]
+        by = fig.bus_y[bus]
         fig.add(
             f'<rect x="{BUS_X[0]}" y="{by - 8}" width="{BUS_X[1] - BUS_X[0]}" height="16" '
             f'rx="4" fill="{colors[bus]}14"/><line x1="{BUS_X[0]}" y1="{by}" x2="{BUS_X[1]}" '
@@ -292,23 +310,33 @@ def npn(fig: Fig, key: str, x: float, y: float, label: str) -> None:
 
 
 def note(fig: Fig, y: float, lines: list[str]) -> None:
+    x = fig.side_x
+    y = fig.note_y if fig.assembly else y
     fig.add(
-        f'<rect x="20" y="{y}" width="450" height="{16 + 20 * len(lines)}" rx="10" '
+        f'<rect x="{x}" y="{y}" width="450" height="{16 + 20 * len(lines)}" rx="10" '
         f'fill="#fff8e1" stroke="#ffb300"/>'
     )
     for i, text in enumerate(lines):
-        fig.add(f'<text x="34" y="{y + 25 + 20 * i}" font-size="13" fill="#4e342e">{text}</text>')
+        fig.add(
+            f'<text x="{x + 14}" y="{y + 25 + 20 * i}" font-size="13" fill="#4e342e">{text}</text>'
+        )
+
+
+def mode(assembly: bool) -> dict:
+    """Parâmetros do Fig quando o trecho entra na montagem completa."""
+    return {"assembly": True, "bus_y": dict(ASM_BUS_Y), "side_x": 1300} if assembly else {}
 
 
 # --- figuras ------------------------------------------------------------------------------------
 
 
-def zones_1_2(pins: dict) -> Fig:
+def zones_1_2(pins: dict, assembly: bool = False) -> Fig:
     fig = Fig(
         "Zonas 1 e 2 → Pmod JA",
         "Zona 1: presença (PIR) + barreira óptica · Zona 2: porta (reed) + ultrassom (HC-SR04)",
         "JA",
         pins,
+        **mode(assembly),
     )
     pmod(
         fig,
@@ -346,7 +374,7 @@ def zones_1_2(pins: dict) -> Fig:
     fig.path([fig.at["r1.b"], fig.at["r2.a"]], SIGNAL[3])
     fig.path([(ex, 425), fig.at["node"]], SIGNAL[3], dot_end=False)
     gx = fig.at["us.GND"][0] + 22
-    fig.path([fig.at["r2.b"], (ex, 516), (gx, 516), (gx, BUS_Y["gnd"])], BLACK)
+    fig.path([fig.at["r2.b"], (ex, 516), (gx, 516), (gx, fig.bus_y["gnd"])], BLACK)
     fig.signal("z1_pir", "pir.OUT", SIGNAL[0])
     fig.signal("z1_opt", "opt.OUT", SIGNAL[1])
     fig.signal("z2_reed", "reed.B", SIGNAL[2])
@@ -367,12 +395,13 @@ def zones_1_2(pins: dict) -> Fig:
     return fig
 
 
-def zones_3_4(pins: dict) -> Fig:
+def zones_3_4(pins: dict, assembly: bool = False) -> Fig:
     fig = Fig(
         "Zonas 3 e 4 → Pmod JXADC",
         "Zona 3: vibração (SW-420) + IR reflexivo · Zona 4: som (KY-038) + toque (TTP223)",
         "XA",
         pins,
+        **mode(assembly),
     )
     pmod(
         fig,
@@ -428,12 +457,13 @@ def zones_3_4(pins: dict) -> Fig:
     return fig
 
 
-def esp32_link(pins: dict) -> Fig:
+def esp32_link(pins: dict, assembly: bool = False) -> Fig:
     fig = Fig(
         "ESP32 ↔ Basys 3 → Pmod JB",
         "UART 115200 8N1 + HEARTBEAT + MODO_DEGRADADO + reset da ESP32 pelo EN (via transistor)",
         "JB",
         pins,
+        **mode(assembly),
     )
     pmod(
         fig,
@@ -463,7 +493,7 @@ def esp32_link(pins: dict) -> Fig:
     fig.path([fig.at["esp.EN"], fig.at["q.C"]], SIGNAL[6])
     fig.path([fig.at["rb.b"], (fig.at["q.B"][0], 460), fig.at["q.B"]], SIGNAL[5])
     ex = fig.at["q.E"][0]
-    fig.path([fig.at["q.E"], (ex, 500), (ex + 50, 500), (ex + 50, BUS_Y["gnd"])], BLACK)
+    fig.path([fig.at["q.E"], (ex, 500), (ex + 50, 500), (ex + 50, fig.bus_y["gnd"])], BLACK)
     fig.signal("esp_rx", "esp.GPIO17", SIGNAL[0])
     fig.signal("esp_tx", "esp.GPIO16", SIGNAL[1])
     fig.signal("esp_hb", "esp.GPIO4", SIGNAL[2])
@@ -484,13 +514,14 @@ def esp32_link(pins: dict) -> Fig:
     return fig
 
 
-def actuators(pins: dict) -> Fig:
+def actuators(pins: dict, assembly: bool = False) -> Fig:
     fig = Fig(
         "Atuadores → Pmod JC",
         "Sirene, estrobo e bomba de névoa: sempre por transistor ou módulo de relé, "
         "nunca direto no pino",
         "JC",
         pins,
+        **mode(assembly),
     )
     pmod(
         fig,
@@ -515,7 +546,7 @@ def actuators(pins: dict) -> Fig:
         fig.path([fig.at[f"l{i}.−"], fig.at[f"q{i}.C"]], SIGNAL[6])
         fig.path([fig.at[f"r{i}.b"], (fig.at[f"q{i}.B"][0], 470), fig.at[f"q{i}.B"]], SIGNAL[i])
         ex = fig.at[f"q{i}.E"][0]
-        fig.path([fig.at[f"q{i}.E"], (ex, 505), (ex + 30, 505), (ex + 30, BUS_Y["gnd"])], BLACK)
+        fig.path([fig.at[f"q{i}.E"], (ex, 505), (ex + 30, 505), (ex + 30, fig.bus_y["gnd"])], BLACK)
         fig.signal(sig, f"r{i}.a", SIGNAL[i])
     fig.pmod_power(["gnd"])
     note(
@@ -532,93 +563,30 @@ def actuators(pins: dict) -> Fig:
     return fig
 
 
-# --- visão geral --------------------------------------------------------------------------------
+# --- montagem completa (as quatro figuras numa só, com uma única Basys 3) ------------------------
 
-BASYS_X = (520, 800)  # bordas da Basys 3 na visão geral
-
-
-def header_v(fig: Fig, prefix: str, label: str, side: str, y0: float) -> None:
-    """Pmod 2x6 em pé na borda da placa: coluna de fora = pinos 1–6, de dentro = 7–12."""
-    x_out = BASYS_X[0] + 12 if side == "left" else BASYS_X[1] - 12
-    x_in = x_out + (26 if side == "left" else -26)
-    lo = min(x_out, x_in)
-    fig.add(
-        f'<rect x="{lo - 16}" y="{y0 - 16}" width="58" height="162" rx="5" fill="#1c1c1c"/>'
-        f'<text x="{lo + 13}" y="{y0 - 24}" font-size="14" font-weight="700" fill="#e8f5e9" '
-        f'text-anchor="middle">{label}</text>'
-    )
-    for i in range(6):
-        y = y0 + i * 26
-        for x, n in ((x_out, i + 1), (x_in, i + 7)):
-            kind = {5: "G", 11: "G", 6: "V", 12: "V"}.get(n)
-            fig.at[f"{prefix}{n}"] = (x, y)
-            fill = {"G": "#90a4ae", "V": "#ef9a9a"}.get(kind or "", "#c9a227")
-            fig.add(
-                f'<rect x="{x - 10}" y="{y - 10}" width="20" height="20" rx="3" fill="{fill}"/>'
-                f'<text x="{x}" y="{y + 3.5}" font-size="9.5" font-weight="700" fill="#1b1b1b" '
-                f'text-anchor="middle">{kind or n}</text>'
-            )
-
-
-def side_module(
-    fig: Fig,
-    key: str,
-    side: str,
-    y: float,
-    title: str,
-    detail: str,
-    pins: list[tuple[str, str]],
-    color: str = "#1565c0",
-) -> float:
-    """Módulo ao lado da placa, com os pinos na face voltada para ela. Devolve o y seguinte."""
-    w = 250
-    x = 40 if side == "left" else W - 40 - w
-    h = 50 + 28 * len(pins)
-    fig.add(
-        f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="9" fill="{color}" stroke="#0d2b45"/>'
-        f'<text x="{x + 14}" y="{y + 22}" font-size="15" font-weight="700" fill="#fff">'
-        f"{title}</text>"
-        f'<text x="{x + 14}" y="{y + 39}" font-size="11.5" fill="#e3f2fd">{detail}</text>'
-    )
-    for i, (name, text) in enumerate(pins):
-        py = y + 60 + 28 * i
-        edge = x + w if side == "left" else x
-        stub = edge + 14 if side == "left" else edge - 14
-        fig.at[f"{key}.{name}"] = (stub, py)
-        anchor, tx = ("end", edge - 10) if side == "left" else ("start", edge + 10)
-        fig.add(
-            f'<rect x="{min(edge, stub)}" y="{py - 4}" width="14" height="8" rx="2" '
-            'fill="#b0bec5"/>'
-            f'<text x="{tx}" y="{py + 4}" font-size="12" fill="#fff" '
-            f'text-anchor="{anchor}">{text}</text>'
-        )
-    return y + h + 12
-
-
-def _wire_points(fig: Fig, start: str, pad: str, chan: float) -> list[tuple[float, float]]:
-    """Pino do módulo → canal vertical → furo do Pmod (a coluna de dentro passa entre os pinos)."""
-    (sx, sy), (px, py) = fig.at[start], fig.at[pad]
-    inner = int(re.sub(r"\D", "", pad)) >= 7
-    ty = py + 13 if inner else py
-    pts = [(sx, sy), (chan, sy), (chan, ty), (px, ty)] + ([(px, py)] if inner else [])
-    return [p for i, p in enumerate(pts) if i == 0 or p != pts[i - 1]]
+ASM_W, SEC_H = 1780, 620  # largura da figura e altura de cada trecho
+ASM_TOP = 70  # deslocamento do primeiro trecho (abaixo do título)
+HDR_Y0 = 356  # fileira de cima do conector, em coordenadas do trecho
+HDR_X = (338, 312)  # coluna de fora (pinos 1–6) e de dentro (7–12), na borda da placa
+PMOD_NAME = {"JA": "JA", "XA": "JXADC", "JB": "JB", "JC": "JC"}
 
 
 def _crossings(routes: list[list[tuple[float, float]]]) -> int:
-    """Conta cruzamentos entre fios ortogonais (sobreposição conta como 5)."""
-    segs = [[(a, b) for a, b in zip(r, r[1:], strict=False)] for r in routes]
-    total = 0
-    for i in range(len(segs)):
-        for j in range(i + 1, len(segs)):
-            for a1, a2 in segs[i]:
-                for b1, b2 in segs[j]:
-                    total += _seg_cross(a1, a2, b1, b2)
-    return total
+    """Conta cruzamentos entre fios ortogonais (sobreposição na mesma linha conta como 5)."""
+    segs = [list(zip(r, r[1:], strict=False)) for r in routes]
+    return sum(
+        _seg_cross(a1, a2, b1, b2)
+        for i in range(len(segs))
+        for j in range(i + 1, len(segs))
+        for (a1, a2) in segs[i]
+        for (b1, b2) in segs[j]
+    )
 
 
 def _seg_cross(a1, a2, b1, b2) -> int:
     ah, bh = a1[1] == a2[1], b1[1] == b2[1]
-    if ah == bh:  # paralelos: só conta se estiverem sobrepostos na mesma linha
+    if ah == bh:  # paralelos: só contam se estiverem sobrepostos na mesma linha
         k = 1 if ah else 0
         if a1[k] != b1[k]:
             return 0
@@ -631,275 +599,167 @@ def _seg_cross(a1, a2, b1, b2) -> int:
     return int(hx[0] < v[0][0] < hx[1] and vy[0] < h[0][1] < vy[1])
 
 
-def wire_group(fig: Fig, wires: list[tuple[str, str, str]], side: str) -> None:
-    """Liga (pino do módulo, furo do Pmod, cor) escolhendo os canais com menos cruzamentos."""
+def asm_header(top: Fig, sec: Fig, dy: float) -> dict[int, tuple[float, float]]:
+    """Conector 2x6 em pé na borda direita da placa, com o pino 6 (3V3) em cima.
+
+    Devolve pino -> posição global. Os pinos 5/11 são GND e 6/12 são 3,3 V.
+    """
+    pads: dict[int, tuple[float, float]] = {}
+    y0 = HDR_Y0 + dy
+    top.add(
+        f'<rect x="{HDR_X[1] - 16}" y="{y0 - 16}" width="58" height="162" rx="5" fill="#1c1c1c"/>'
+        f'<text x="{HDR_X[1] - 24}" y="{y0 + 70}" font-size="17" font-weight="700" '
+        f'fill="#e8f5e9" text-anchor="end">Pmod {PMOD_NAME[sec.pmod]}</text>'
+    )
+    for n in range(1, 13):
+        x = HDR_X[0] if n <= 6 else HDR_X[1]
+        y = y0 + (6 - n if n <= 6 else 12 - n) * 26
+        pads[n] = (x, y)
+        kind = {5: "G", 11: "G", 6: "V", 12: "V"}.get(n)
+        fill = {"G": "#90a4ae", "V": "#ef9a9a"}.get(kind or "", "#c9a227")
+        top.add(
+            f'<rect x="{x - 10}" y="{y - 10}" width="20" height="20" rx="3" fill="{fill}"/>'
+            f'<text x="{x}" y="{y + 3.5}" font-size="9.5" font-weight="700" fill="#1b1b1b" '
+            f'text-anchor="middle">{kind or n}</text>'
+        )
+    return pads
+
+
+def asm_routes(sec: Fig, pads: dict, dy: float) -> list[tuple[list, str]]:
+    """Sinais do conector até os alvos do trecho: canal vertical, faixa e subida.
+
+    Testa as ordens possíveis de canais (e duas ordens de faixas) e fica com a de menos
+    cruzamentos; a coluna de dentro sai por entre os pinos da coluna de fora.
+    """
     from itertools import permutations
 
-    n = len(wires)
-    near, far = (BASYS_X[0] - 20, 330) if side == "left" else (BASYS_X[1] + 20, W - 330)
-    slots = [far + (near - far) * (i + 1) / (n + 1) for i in range(n)]
-    best = min(
-        permutations(range(n)),
-        key=lambda perm: _crossings(
-            [_wire_points(fig, s, p, slots[k]) for (s, p, _), k in zip(wires, perm, strict=True)]
-        ),
+    items = []
+    for _, pin, target, color in sec.lanes:
+        n = int(pin[len(sec.pmod) :])
+        px, py = pads[n]
+        tx, ty = sec.at[target]
+        items.append((px, py, n >= 7, tx, ty + dy, color))
+    count = len(items)
+    slots = [410 + 80 * i / max(count - 1, 1) for i in range(count)]
+    lane_orders = [
+        sorted(range(count), key=lambda i: (items[i][1], items[i][2])),
+        sorted(range(count), key=lambda i: items[i][3]),
+    ]
+
+    def build(lane_rank, chans):
+        out = []
+        for i, (px, py, inner, tx, ty, _) in enumerate(items):
+            lane = LANE_Y0 + lane_rank[i] * LANE_STEP + dy
+            y = py + 13 if inner else py
+            pts = [(px, py)] + ([(px, y)] if inner else [])
+            pts += [(chans[i], y), (chans[i], lane), (tx, lane), (tx, ty)]
+            out.append(pts)
+        return out
+
+    best = None
+    for order in lane_orders:
+        rank = {idx: r for r, idx in enumerate(order)}
+        lane_rank = [rank[i] for i in range(count)]
+        for perm in permutations(range(count)):
+            routes = build(lane_rank, [slots[k] for k in perm])
+            score = _crossings(routes)
+            if best is None or score < best[0]:
+                best = (score, routes)
+    return [(pts, item[5]) for pts, item in zip(best[1], items, strict=True)]
+
+
+def asm_board(top: Fig, height: float) -> None:
+    """Basys 3 (esquemática) ocupando a lateral esquerda, com display, botões, LEDs e chaves."""
+    cx = 160
+    y_disp = ASM_TOP + SEC_H - 140  # entre o 1º e o 2º conector
+    y_btn = ASM_TOP + 2 * SEC_H - 120
+    y_led = ASM_TOP + 3 * SEC_H - 150
+    buttons = "".join(
+        f'<circle cx="{cx + dx}" cy="{y_btn + dy}" r="13" fill="#cfd8dc"/>'
+        f'<text x="{cx + dx}" y="{y_btn + dy + 5}" font-size="13" font-weight="700" '
+        f'text-anchor="middle" fill="#263238">{t}</text>'
+        for dx, dy, t in ((0, -36, "U"), (-36, 0, "L"), (0, 0, "C"), (36, 0, "R"), (0, 36, "D"))
     )
-    for (start, pad, color), k in zip(wires, best, strict=True):
-        fig.path(_wire_points(fig, start, pad, slots[k]), color)
-
-
-def basys_board(fig: Fig) -> None:
-    """Placa (esquemática) com display, botões, LEDs e chaves."""
-    x0, x1 = BASYS_X
-    cx = (x0 + x1) / 2
     leds = "".join(
-        f'<rect x="{cx - 64 + 8 * i}" y="636" width="5" height="9" rx="1" fill="#a5d6a7"/>'
+        f'<rect x="{cx - 100 + 13 * i}" y="{y_led}" width="8" height="14" rx="2" fill="#a5d6a7"/>'
         for i in range(16)
     )
     switches = "".join(
-        f'<rect x="{cx - 64 + 8 * i}" y="664" width="5" height="14" rx="1" fill="#eceff1"/>'
+        f'<rect x="{cx - 100 + 13 * i}" y="{y_led + 60}" width="8" height="22" rx="2" '
+        f'fill="#eceff1"/>'
         for i in range(16)
     )
-    buttons = "".join(
-        f'<circle cx="{cx + dx}" cy="{536 + dy}" r="9" fill="#cfd8dc"/>'
-        f'<text x="{cx + dx}" y="{540 + dy}" font-size="10" font-weight="700" '
-        f'text-anchor="middle" fill="#263238">{t}</text>'
-        for dx, dy, t in ((0, -26, "U"), (-26, 0, "L"), (0, 0, "C"), (26, 0, "R"), (0, 26, "D"))
-    )
-    fig.add(
-        f'<rect x="{x0}" y="140" width="{x1 - x0}" height="600" rx="16" fill="#2e5a3a"/>'
-        f'<rect x="{cx - 26}" y="128" width="52" height="22" rx="3" fill="#9e9e9e"/>'
-        f'<text x="{cx}" y="122" font-size="11.5" fill="#546e7a" text-anchor="middle">'
-        f"USB (gravação e 5 V)</text>"
-        f'<text x="{cx}" y="190" font-size="20" font-weight="700" fill="#e8f5e9" '
+    labels = [
+        (y_disp + 96, "display: A030 = armando em 30 s"),
+        (y_btn + 72, "L arma · R desarma"),
+        (y_btn + 92, "U reconhece · C reset"),
+        (y_led + 36, "LD15 … LD0"),
+        (y_led + 104, "SW15 … SW0"),
+        (y_led + 124, "SW0–3 zonas · SW15 vigia a ESP32"),
+    ]
+    top.add(
+        f'<rect x="30" y="{ASM_TOP + 30}" width="320" height="{height}" rx="18" fill="#2e5a3a"/>'
+        f'<rect x="{cx - 30}" y="{ASM_TOP + 18}" width="60" height="24" rx="3" fill="#9e9e9e"/>'
+        f'<text x="{cx}" y="{ASM_TOP + 80}" font-size="24" font-weight="700" fill="#e8f5e9" '
         f'text-anchor="middle">Basys 3</text>'
-        f'<text x="{cx}" y="210" font-size="11.5" fill="#c8e6c9" text-anchor="middle">'
-        f"Artix-7 · decide tudo</text>"
-        f'<rect x="{cx - 64}" y="380" width="128" height="52" rx="5" fill="#111"/>'
-        f'<text x="{cx}" y="418" font-size="30" fill="#ff5252" text-anchor="middle" '
-        f'font-family="Consolas, monospace" letter-spacing="4">A030</text>'
-        f'<text x="{cx}" y="450" font-size="11" fill="#c8e6c9" text-anchor="middle">display</text>'
-        f'{buttons}<text x="{cx}" y="590" font-size="11" fill="#c8e6c9" text-anchor="middle">'
-        f"L arma · R desarma · U reconhece</text>"
-        f'{leds}<text x="{cx}" y="658" font-size="10.5" fill="#c8e6c9" text-anchor="middle">'
-        f"LD15 … LD0</text>"
-        f'{switches}<text x="{cx}" y="696" font-size="10.5" fill="#c8e6c9" text-anchor="middle">'
-        f"SW15 … SW0</text>"
-        f'<text x="{cx}" y="716" font-size="10.5" fill="#c8e6c9" text-anchor="middle">'
-        f"SW0–3 zonas · SW15 vigia a ESP32</text>"
+        f'<text x="{cx}" y="{ASM_TOP + 102}" font-size="13" fill="#c8e6c9" text-anchor="middle">'
+        f"Artix-7 · USB = gravação e 5 V</text>"
+        f'<rect x="{cx - 90}" y="{y_disp}" width="180" height="70" rx="6" fill="#111"/>'
+        f'<text x="{cx}" y="{y_disp + 50}" font-size="40" fill="#ff5252" text-anchor="middle" '
+        f'font-family="Consolas, monospace" letter-spacing="6">A030</text>'
+        f"{buttons}{leds}{switches}"
+        + "".join(
+            f'<text x="{cx}" y="{y}" font-size="13" fill="#c8e6c9" text-anchor="middle">{t}</text>'
+            for y, t in labels
+        )
     )
 
 
-def overview(pins: dict) -> Fig:
-    fig = Fig(
-        "Visão geral da montagem",
-        "Todos os sinais entre a Basys 3, os sensores, a ESP32 e os atuadores "
-        "(alimentação em detalhe nas figuras de cada Pmod)",
-        "",
-        pins,
+def overview(pins: dict) -> str:
+    """As quatro montagens numa figura só, ligadas a uma única Basys 3."""
+    sections = [build(pins, assembly=True) for build in SECTIONS.values()]
+    height = ASM_TOP + SEC_H * len(sections) + 50
+    top = Fig("", "", "", pins)
+    asm_board(top, SEC_H * len(sections) - 60)
+    groups = []
+    for k, sec in enumerate(sections):
+        dy = ASM_TOP + k * SEC_H - 40
+        groups.append(
+            f'<g transform="translate(0,{dy})">'
+            f'<text x="1300" y="84" font-size="19" font-weight="700" fill="#1b2a36">'
+            f"{sec.title}</text>" + "".join(sec.body + sec.wires) + "</g>"
+        )
+        pads = asm_header(top, sec, dy)
+        # alimentação: o 3V3 (pino 6, em cima) sobe para o barramento de cima; o GND logo abaixo
+        for rail, pin, chan, color in (("3v3", 6, 366, RED), ("gnd", 5, 384, BLACK)):
+            if rail in sec.rails:
+                (px, py), by = pads[pin], ASM_BUS_Y[rail] + dy
+                top.path([(px, py), (chan, py), (chan, by), (BUS_X[0], by)], color)
+        for pts, color in asm_routes(sec, pads, dy):
+            top.path(pts, color)
+    head = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {ASM_W} {height}" '
+        f'width="{ASM_W}" height="{height}" font-family="Segoe UI, Arial, sans-serif">'
+        f'<rect width="{ASM_W}" height="{height}" fill="#f7f9fb"/>'
+        f'<text x="24" y="42" font-size="28" font-weight="700" fill="#1b2a36">'
+        f"Montagem completa — Basys 3, sensores, ESP32 e atuadores</text>"
+        f'<text x="24" y="70" font-size="15" fill="#546e7a">As quatro montagens numa só: cada '
+        f"protoboard liga num Pmod da mesma Basys 3 (posição dos Pmods ilustrativa: confira a "
+        f"serigrafia). GND comum em tudo.</text>"
     )
-
-    def pin(sig: str) -> str:
-        return pins[sig][0]
-
-    basys_board(fig)
-    header_v(fig, "JA", "JA", "left", 250)
-    header_v(fig, "XA", "JXADC", "left", 520)
-    header_v(fig, "JB", "JB", "right", 250)
-    header_v(fig, "JC", "JC", "right", 520)
-
-    # zonas 1 e 2 (JA)
-    y = side_module(
-        fig,
-        "pir",
-        "left",
-        96,
-        "Zona 1 · PIR HC-SR501",
-        "presença · 5 V externo",
-        [("OUT", f"OUT → {pin('z1_pir')}")],
-    )
-    y = side_module(
-        fig,
-        "us",
-        "left",
-        y,
-        "Zona 2 · HC-SR04",
-        "ultrassom · 5 V externo",
-        [("ECHO", f"ECHO → divisor → {pin('z2_echo')}"), ("TRIG", f"TRIG ← {pin('z2_trig')}")],
-        "#0277bd",
-    )
-    y = side_module(
-        fig,
-        "opt",
-        "left",
-        y,
-        "Zona 1 · Óptico FC-51",
-        "ativo em 0 · 3,3 V",
-        [("OUT", f"OUT → {pin('z1_opt')}")],
-        "#2e7d32",
-    )
-    side_module(
-        fig,
-        "reed",
-        "left",
-        y,
-        "Zona 2 · Reed",
-        "porta · A no 3,3 V",
-        [("B", f"B → {pin('z2_reed')}")],
-        "#6a1b9a",
-    )
-    wire_group(
-        fig,
-        [
-            ("pir.OUT", pin("z1_pir"), SIGNAL[0]),
-            ("us.ECHO", pin("z2_echo"), SIGNAL[3]),
-            ("us.TRIG", pin("z2_trig"), SIGNAL[4]),
-            ("opt.OUT", pin("z1_opt"), SIGNAL[1]),
-            ("reed.B", pin("z2_reed"), SIGNAL[2]),
-        ],
-        "left",
-    )
-
-    # zonas 3 e 4 (JXADC)
-    y = side_module(
-        fig,
-        "ir",
-        "left",
-        y + 104,
-        "Zona 3 · IR FC-51",
-        "reflexivo · ativo em 0",
-        [("OUT", f"OUT → {pin('z3_ir')}")],
-        "#2e7d32",
-    )
-    y = side_module(
-        fig, "vib", "left", y, "Zona 3 · SW-420", "vibração", [("DO", f"DO → {pin('z3_vib')}")]
-    )
-    y = side_module(
-        fig,
-        "mic",
-        "left",
-        y,
-        "Zona 4 · KY-038",
-        "som · saída digital",
-        [("D0", f"D0 → {pin('z4_mic')}")],
-        "#ad1457",
-    )
-    side_module(
-        fig,
-        "cap",
-        "left",
-        y,
-        "Zona 4 · TTP223",
-        "toque",
-        [("IO", f"I/O → {pin('z4_cap')}")],
-        "#00838f",
-    )
-    wire_group(
-        fig,
-        [
-            ("ir.OUT", pin("z3_ir"), SIGNAL[1]),
-            ("vib.DO", pin("z3_vib"), SIGNAL[0]),
-            ("mic.D0", pin("z4_mic"), SIGNAL[2]),
-            ("cap.IO", pin("z4_cap"), SIGNAL[3]),
-        ],
-        "left",
-    )
-
-    # ESP32 (JB)
-    y = side_module(
-        fig,
-        "esp",
-        "right",
-        96,
-        "ESP32 DevKit",
-        "gateway Wi-Fi · USB própria",
-        [
-            ("TX", f"{pin('esp_rx')} ← GPIO17 (TX2)"),
-            ("EN", f"{pin('esp_rst')} → 1 kΩ + NPN → EN"),
-            ("RX", f"{pin('esp_tx')} → GPIO16 (RX2)"),
-            ("HB", f"{pin('esp_hb')} ← GPIO4 (heartbeat)"),
-            ("DEG", f"{pin('esp_deg')} → GPIO34 (degradado)"),
-            ("GND", "GND comum"),
-        ],
-        "#37474f",
-    )
-    wire_group(
-        fig,
-        [
-            ("esp.TX", pin("esp_rx"), SIGNAL[0]),
-            ("esp.EN", pin("esp_rst"), SIGNAL[5]),
-            ("esp.RX", pin("esp_tx"), SIGNAL[1]),
-            ("esp.HB", pin("esp_hb"), SIGNAL[2]),
-            ("esp.DEG", pin("esp_deg"), SIGNAL[3]),
-            ("esp.GND", "JB5", BLACK),
-        ],
-        "right",
-    )
-    fig.add(
-        f'<rect x="{W - 290}" y="{y}" width="250" height="44" rx="22" fill="#e3f2fd" '
-        f'stroke="#90caf9"/><text x="{W - 165}" y="{y + 27}" font-size="12" fill="#0d47a1" '
-        f'text-anchor="middle">Wi-Fi → MQTT/TLS → backend → painel</text>'
-    )
-
-    # atuadores (JC)
-    y = side_module(
-        fig,
-        "l0",
-        "right",
-        470,
-        "Sirene",
-        "carga 5–12 V · fonte externa",
-        [("IN", f"{pin('sirene')} → 1 kΩ + TIP120")],
-        "#795548",
-    )
-    y = side_module(
-        fig,
-        "l1",
-        "right",
-        y,
-        "Estrobo",
-        "carga 5–12 V · fonte externa",
-        [("IN", f"{pin('estrobo')} → 1 kΩ + TIP120")],
-        "#795548",
-    )
-    side_module(
-        fig,
-        "l2",
-        "right",
-        y,
-        "Relé da bomba de névoa",
-        "diodo 1N4007 na bobina",
-        [("IN", f"{pin('nevoa')} → 1 kΩ + TIP120")],
-        "#795548",
-    )
-    wire_group(
-        fig,
-        [
-            ("l0.IN", pin("sirene"), SIGNAL[0]),
-            ("l1.IN", pin("estrobo"), SIGNAL[1]),
-            ("l2.IN", pin("nevoa"), SIGNAL[2]),
-        ],
-        "right",
-    )
-
-    fig.add(
-        '<rect x="470" y="762" width="380" height="88" rx="10" fill="#fff8e1" stroke="#ffb300"/>'
-        '<text x="486" y="786" font-size="12.5" fill="#4e342e">Tudo em 3,3 V na Basys 3; GND comum.'
-        '</text><text x="486" y="806" font-size="12.5" fill="#4e342e">PIR e HC-SR04: 5 V externo '
-        '(ECHO com divisor).</text><text x="486" y="826" font-size="12.5" fill="#4e342e">'
-        "Posição dos Pmods ilustrativa: confira</text>"
-        '<text x="486" y="844" font-size="12.5" fill="#4e342e">a serigrafia (JA, JB, JC, JXADC).'
-        "</text>"
-    )
-    return fig
+    parts = [head, *top.body, *groups, *top.wires, legend(height), "</svg>"]
+    return "\n".join(parts) + "\n"
 
 
-FIGURES = {
-    "visao_geral.svg": overview,
+SECTIONS = {
     "zonas_1_2.svg": zones_1_2,
     "zonas_3_4.svg": zones_3_4,
     "esp32_basys3.svg": esp32_link,
     "atuadores.svg": actuators,
+}
+FIGURES = {
+    "visao_geral.svg": overview,
+    **{name: (lambda pins, build=build: build(pins).svg()) for name, build in SECTIONS.items()},
 }
 
 
@@ -908,7 +768,7 @@ def main() -> int:
     parser.add_argument("--check", action="store_true", help="só confere se os SVGs estão em dia")
     args = parser.parse_args()
     pins = xdc_pins()
-    outputs = {OUT / name: build(pins).svg() for name, build in FIGURES.items()}
+    outputs = {OUT / name: build(pins) for name, build in FIGURES.items()}
     if args.check:
         stale = [
             p
