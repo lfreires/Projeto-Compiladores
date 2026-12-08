@@ -57,6 +57,8 @@ jobs:
         run: uv run ruff check . ../tools
       - name: Testar backend, contratos e integração
         run: uv run pytest
+      - name: Conferir vetores do protocolo da FPGA
+        run: uv run ../tools/fpga_protocol.py --check
 
   frontend:
     name: frontend
@@ -119,6 +121,8 @@ jobs:
         run: pio test -e native
       - name: Analisar firmware
         run: pio check -e debug --fail-on-defect high --fail-on-defect medium --fail-on-defect low
+      - name: Analisar firmware de produção (origem FPGA)
+        run: pio check -e release --fail-on-defect high --fail-on-defect medium --fail-on-defect low
 
   secrets:
     name: secrets

@@ -27,6 +27,8 @@ firmware/esp32/
 │   ├── command_guard/    validação de comandos: repetido, relógio, validade (puro)
 │   ├── message_assembler/ remonta payloads MQTT entregues em fragmentos (puro)
 │   ├── debug_source/     botões + console serial (só no build debug)
+│   ├── fpga_link/        protocolo UART com a Basys 3: quadros, CRC, etiquetas (puro, testado no PC)
+│   ├── fpga_source/      origem real: UART2 + HEARTBEAT + MODO_DEGRADADO (só no build release)
 │   ├── device_info/      boot_id (NVS), motivo do reset, versão, relógio SNTP
 │   ├── net/              Wi-Fi + sessão MQTT (espMqttClientSecure)
 │   ├── watchdog/         Task Watchdog (API esp_task_wdt)
@@ -43,7 +45,7 @@ Isso concentra a lógica testável longe do hardware.
 ```mermaid
 flowchart LR
   DBG[debug_source<br/>botões + console] -->|CentralReport| Q[[report_queue<br/>FreeRTOS]]
-  FPGA[fpga_source<br/>FT-009: UART/GPIO] -.->|CentralReport| Q
+  FPGA[fpga_source<br/>FT-009: UART/GPIO] -->|CentralReport| Q
   Q --> GW[gateway]
   GW --> DIFF[report_diff] --> CODEC[codec] --> OB[outbox] --> NET[net / MQTT]
 ```
@@ -60,6 +62,7 @@ flowchart LR
 |---|---|---|---|
 | `gateway` | 3 | Consome `report_queue`, gera eventos, serviço Wi-Fi/MQTT, esvazia outbox, `diag` periódico | Sim |
 | `debug_source` | 2 | Varre botões (10 ms, debounce 30 ms) e lê o console serial | Sim |
+| `fpga_source` | 2 | Lê a UART2 (a cada 5 ms), repassa comandos com retransmissão, alterna o `HEARTBEAT` | Sim |
 | `loopTask` (Arduino) | — | Encerrada após o `setup()` | — |
 
 **Regra de concorrência:** apenas a tarefa `gateway` toca MQTT, outbox e retrato atual. As

@@ -1,0 +1,251 @@
+{
+  "comment": "Gerado por tools/fpga_protocol.py. Não editar à mão.",
+  "crc": [
+    {
+      "hex": "31 32 33 34 35 36 37 38 39",
+      "crc8": "F4"
+    },
+    {
+      "hex": "01 00",
+      "crc8": "15"
+    }
+  ],
+  "fpga_to_esp": [
+    {
+      "name": "state_armed",
+      "hex": "A5 01 09 01 01 22 22 00 00 00 00 07 30",
+      "type": "STATE",
+      "report": {
+        "central_state": "ARMADA",
+        "degraded": false,
+        "test": false,
+        "zones": [
+          {
+            "state": "VIGIA",
+            "al": false,
+            "deg": false,
+            "fault": false,
+            "sensors": null
+          },
+          {
+            "state": "VIGIA",
+            "al": false,
+            "deg": false,
+            "fault": false,
+            "sensors": null
+          },
+          {
+            "state": "VIGIA",
+            "al": false,
+            "deg": false,
+            "fault": false,
+            "sensors": null
+          },
+          {
+            "state": "VIGIA",
+            "al": false,
+            "deg": false,
+            "fault": false,
+            "sensors": null
+          }
+        ]
+      },
+      "seq": 7
+    },
+    {
+      "name": "state_alarm_degraded_test",
+      "hex": "A5 01 09 01 0F 34 50 CB 04 33 9B C8 AD",
+      "type": "STATE",
+      "report": {
+        "central_state": "DISPARO",
+        "degraded": true,
+        "test": true,
+        "zones": [
+          {
+            "state": "AL_NORMAL",
+            "al": true,
+            "deg": false,
+            "fault": false,
+            "sensors": {
+              "a": true,
+              "b": true
+            }
+          },
+          {
+            "state": "CONFIRMA",
+            "al": true,
+            "deg": false,
+            "fault": false,
+            "sensors": {
+              "a": true,
+              "b": false
+            }
+          },
+          {
+            "state": "ISOLADA",
+            "al": false,
+            "deg": true,
+            "fault": true,
+            "sensors": null
+          },
+          {
+            "state": "AL_DEG",
+            "al": true,
+            "deg": true,
+            "fault": false,
+            "sensors": {
+              "a": null,
+              "b": true
+            }
+          }
+        ]
+      },
+      "seq": 200
+    },
+    {
+      "name": "state_disarmed",
+      "hex": "A5 01 09 01 00 11 11 00 00 00 00 00 FC",
+      "type": "STATE",
+      "report": {
+        "central_state": "DESARMADA",
+        "degraded": false,
+        "test": false,
+        "zones": [
+          {
+            "state": "MONITORA",
+            "al": false,
+            "deg": false,
+            "fault": false,
+            "sensors": null
+          },
+          {
+            "state": "MONITORA",
+            "al": false,
+            "deg": false,
+            "fault": false,
+            "sensors": null
+          },
+          {
+            "state": "MONITORA",
+            "al": false,
+            "deg": false,
+            "fault": false,
+            "sensors": null
+          },
+          {
+            "state": "MONITORA",
+            "al": false,
+            "deg": false,
+            "fault": false,
+            "sensors": null
+          }
+        ]
+      },
+      "seq": 0
+    },
+    {
+      "name": "cmd_ack",
+      "hex": "A5 02 01 2A 15",
+      "type": "CMD_ACK",
+      "tag": 42
+    },
+    {
+      "name": "cmd_result_confirmed",
+      "hex": "A5 03 04 2A 01 00 00 CD",
+      "type": "CMD_RESULT",
+      "tag": 42,
+      "outcome": "CONFIRMED",
+      "reason": null,
+      "central_state": "DESARMADA"
+    },
+    {
+      "name": "cmd_result_refused",
+      "hex": "A5 03 04 2B 02 02 03 45",
+      "type": "CMD_RESULT",
+      "tag": 43,
+      "outcome": "REFUSED",
+      "reason": "not_allowed",
+      "central_state": "DISPARO"
+    }
+  ],
+  "esp_to_fpga": [
+    {
+      "name": "cmd_arm",
+      "hex": "A5 81 02 01 00 E4",
+      "tag": 1,
+      "command": "ARM"
+    },
+    {
+      "name": "cmd_disarm",
+      "hex": "A5 81 02 FF 01 21",
+      "tag": 255,
+      "command": "DISARM"
+    },
+    {
+      "name": "state_request",
+      "hex": "A5 82 00 9C"
+    }
+  ],
+  "streams": [
+    {
+      "name": "garbage_before_frame",
+      "hex": "00 FF 13 A5 01 09 01 01 22 22 00 00 00 00 07 30",
+      "frames": [
+        "A5 01 09 01 01 22 22 00 00 00 00 07 30"
+      ],
+      "crc_errors": 0
+    },
+    {
+      "name": "two_frames_back_to_back",
+      "hex": "A5 01 09 01 01 22 22 00 00 00 00 07 30 A5 02 01 2A 15",
+      "frames": [
+        "A5 01 09 01 01 22 22 00 00 00 00 07 30",
+        "A5 02 01 2A 15"
+      ],
+      "crc_errors": 0
+    },
+    {
+      "name": "bad_crc_then_good",
+      "hex": "A5 01 09 01 01 22 22 00 00 00 00 07 CF A5 01 09 01 0F 34 50 CB 04 33 9B C8 AD",
+      "frames": [
+        "A5 01 09 01 0F 34 50 CB 04 33 9B C8 AD"
+      ],
+      "crc_errors": 1
+    },
+    {
+      "name": "sync_byte_inside_payload",
+      "hex": "A5 02 01 A5 B1 A5 02 01 2A 15",
+      "frames": [
+        "A5 02 01 A5 B1",
+        "A5 02 01 2A 15"
+      ],
+      "crc_errors": 0
+    },
+    {
+      "name": "length_too_big_is_skipped",
+      "hex": "A5 01 11 A5 02 01 2A 15",
+      "frames": [
+        "A5 02 01 2A 15"
+      ],
+      "crc_errors": 0
+    }
+  ],
+  "invalid_payloads": [
+    {
+      "name": "unknown_version",
+      "hex": "A5 01 09 02 01 22 22 00 00 00 00 01 A9"
+    },
+    {
+      "name": "zone_code_out_of_range",
+      "hex": "A5 01 09 01 01 06 22 00 00 00 00 01 F6"
+    },
+    {
+      "name": "state_wrong_length",
+      "hex": "A5 01 08 01 01 22 22 00 00 00 00 AC"
+    },
+    {
+      "name": "result_unknown_outcome",
+      "hex": "A5 03 04 01 09 00 01 DF"
+    }
+  ]
+}
