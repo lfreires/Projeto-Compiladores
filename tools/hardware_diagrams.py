@@ -532,7 +532,370 @@ def actuators(pins: dict) -> Fig:
     return fig
 
 
+# --- visão geral --------------------------------------------------------------------------------
+
+BASYS_X = (520, 800)  # bordas da Basys 3 na visão geral
+
+
+def header_v(fig: Fig, prefix: str, label: str, side: str, y0: float) -> None:
+    """Pmod 2x6 em pé na borda da placa: coluna de fora = pinos 1–6, de dentro = 7–12."""
+    x_out = BASYS_X[0] + 12 if side == "left" else BASYS_X[1] - 12
+    x_in = x_out + (26 if side == "left" else -26)
+    lo = min(x_out, x_in)
+    fig.add(
+        f'<rect x="{lo - 16}" y="{y0 - 16}" width="58" height="162" rx="5" fill="#1c1c1c"/>'
+        f'<text x="{lo + 13}" y="{y0 - 24}" font-size="14" font-weight="700" fill="#e8f5e9" '
+        f'text-anchor="middle">{label}</text>'
+    )
+    for i in range(6):
+        y = y0 + i * 26
+        for x, n in ((x_out, i + 1), (x_in, i + 7)):
+            kind = {5: "G", 11: "G", 6: "V", 12: "V"}.get(n)
+            fig.at[f"{prefix}{n}"] = (x, y)
+            fill = {"G": "#90a4ae", "V": "#ef9a9a"}.get(kind or "", "#c9a227")
+            fig.add(
+                f'<rect x="{x - 10}" y="{y - 10}" width="20" height="20" rx="3" fill="{fill}"/>'
+                f'<text x="{x}" y="{y + 3.5}" font-size="9.5" font-weight="700" fill="#1b1b1b" '
+                f'text-anchor="middle">{kind or n}</text>'
+            )
+
+
+def side_module(
+    fig: Fig,
+    key: str,
+    side: str,
+    y: float,
+    title: str,
+    detail: str,
+    pins: list[tuple[str, str]],
+    color: str = "#1565c0",
+) -> float:
+    """Módulo ao lado da placa, com os pinos na face voltada para ela. Devolve o y seguinte."""
+    w = 250
+    x = 40 if side == "left" else W - 40 - w
+    h = 50 + 28 * len(pins)
+    fig.add(
+        f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="9" fill="{color}" stroke="#0d2b45"/>'
+        f'<text x="{x + 14}" y="{y + 22}" font-size="15" font-weight="700" fill="#fff">'
+        f"{title}</text>"
+        f'<text x="{x + 14}" y="{y + 39}" font-size="11.5" fill="#e3f2fd">{detail}</text>'
+    )
+    for i, (name, text) in enumerate(pins):
+        py = y + 60 + 28 * i
+        edge = x + w if side == "left" else x
+        stub = edge + 14 if side == "left" else edge - 14
+        fig.at[f"{key}.{name}"] = (stub, py)
+        anchor, tx = ("end", edge - 10) if side == "left" else ("start", edge + 10)
+        fig.add(
+            f'<rect x="{min(edge, stub)}" y="{py - 4}" width="14" height="8" rx="2" '
+            'fill="#b0bec5"/>'
+            f'<text x="{tx}" y="{py + 4}" font-size="12" fill="#fff" '
+            f'text-anchor="{anchor}">{text}</text>'
+        )
+    return y + h + 12
+
+
+def _wire_points(fig: Fig, start: str, pad: str, chan: float) -> list[tuple[float, float]]:
+    """Pino do módulo → canal vertical → furo do Pmod (a coluna de dentro passa entre os pinos)."""
+    (sx, sy), (px, py) = fig.at[start], fig.at[pad]
+    inner = int(re.sub(r"\D", "", pad)) >= 7
+    ty = py + 13 if inner else py
+    pts = [(sx, sy), (chan, sy), (chan, ty), (px, ty)] + ([(px, py)] if inner else [])
+    return [p for i, p in enumerate(pts) if i == 0 or p != pts[i - 1]]
+
+
+def _crossings(routes: list[list[tuple[float, float]]]) -> int:
+    """Conta cruzamentos entre fios ortogonais (sobreposição conta como 5)."""
+    segs = [[(a, b) for a, b in zip(r, r[1:], strict=False)] for r in routes]
+    total = 0
+    for i in range(len(segs)):
+        for j in range(i + 1, len(segs)):
+            for a1, a2 in segs[i]:
+                for b1, b2 in segs[j]:
+                    total += _seg_cross(a1, a2, b1, b2)
+    return total
+
+
+def _seg_cross(a1, a2, b1, b2) -> int:
+    ah, bh = a1[1] == a2[1], b1[1] == b2[1]
+    if ah == bh:  # paralelos: só conta se estiverem sobrepostos na mesma linha
+        k = 1 if ah else 0
+        if a1[k] != b1[k]:
+            return 0
+        lo_a, hi_a = sorted((a1[1 - k], a2[1 - k]))
+        lo_b, hi_b = sorted((b1[1 - k], b2[1 - k]))
+        return 5 if min(hi_a, hi_b) > max(lo_a, lo_b) else 0
+    h, v = ((a1, a2), (b1, b2)) if ah else ((b1, b2), (a1, a2))
+    hx = sorted((h[0][0], h[1][0]))
+    vy = sorted((v[0][1], v[1][1]))
+    return int(hx[0] < v[0][0] < hx[1] and vy[0] < h[0][1] < vy[1])
+
+
+def wire_group(fig: Fig, wires: list[tuple[str, str, str]], side: str) -> None:
+    """Liga (pino do módulo, furo do Pmod, cor) escolhendo os canais com menos cruzamentos."""
+    from itertools import permutations
+
+    n = len(wires)
+    near, far = (BASYS_X[0] - 20, 330) if side == "left" else (BASYS_X[1] + 20, W - 330)
+    slots = [far + (near - far) * (i + 1) / (n + 1) for i in range(n)]
+    best = min(
+        permutations(range(n)),
+        key=lambda perm: _crossings(
+            [_wire_points(fig, s, p, slots[k]) for (s, p, _), k in zip(wires, perm, strict=True)]
+        ),
+    )
+    for (start, pad, color), k in zip(wires, best, strict=True):
+        fig.path(_wire_points(fig, start, pad, slots[k]), color)
+
+
+def basys_board(fig: Fig) -> None:
+    """Placa (esquemática) com display, botões, LEDs e chaves."""
+    x0, x1 = BASYS_X
+    cx = (x0 + x1) / 2
+    leds = "".join(
+        f'<rect x="{cx - 64 + 8 * i}" y="636" width="5" height="9" rx="1" fill="#a5d6a7"/>'
+        for i in range(16)
+    )
+    switches = "".join(
+        f'<rect x="{cx - 64 + 8 * i}" y="664" width="5" height="14" rx="1" fill="#eceff1"/>'
+        for i in range(16)
+    )
+    buttons = "".join(
+        f'<circle cx="{cx + dx}" cy="{536 + dy}" r="9" fill="#cfd8dc"/>'
+        f'<text x="{cx + dx}" y="{540 + dy}" font-size="10" font-weight="700" '
+        f'text-anchor="middle" fill="#263238">{t}</text>'
+        for dx, dy, t in ((0, -26, "U"), (-26, 0, "L"), (0, 0, "C"), (26, 0, "R"), (0, 26, "D"))
+    )
+    fig.add(
+        f'<rect x="{x0}" y="140" width="{x1 - x0}" height="600" rx="16" fill="#2e5a3a"/>'
+        f'<rect x="{cx - 26}" y="128" width="52" height="22" rx="3" fill="#9e9e9e"/>'
+        f'<text x="{cx}" y="122" font-size="11.5" fill="#546e7a" text-anchor="middle">'
+        f"USB (gravação e 5 V)</text>"
+        f'<text x="{cx}" y="190" font-size="20" font-weight="700" fill="#e8f5e9" '
+        f'text-anchor="middle">Basys 3</text>'
+        f'<text x="{cx}" y="210" font-size="11.5" fill="#c8e6c9" text-anchor="middle">'
+        f"Artix-7 · decide tudo</text>"
+        f'<rect x="{cx - 64}" y="380" width="128" height="52" rx="5" fill="#111"/>'
+        f'<text x="{cx}" y="418" font-size="30" fill="#ff5252" text-anchor="middle" '
+        f'font-family="Consolas, monospace" letter-spacing="4">A030</text>'
+        f'<text x="{cx}" y="450" font-size="11" fill="#c8e6c9" text-anchor="middle">display</text>'
+        f'{buttons}<text x="{cx}" y="590" font-size="11" fill="#c8e6c9" text-anchor="middle">'
+        f"L arma · R desarma · U reconhece</text>"
+        f'{leds}<text x="{cx}" y="658" font-size="10.5" fill="#c8e6c9" text-anchor="middle">'
+        f"LD15 … LD0</text>"
+        f'{switches}<text x="{cx}" y="696" font-size="10.5" fill="#c8e6c9" text-anchor="middle">'
+        f"SW15 … SW0</text>"
+        f'<text x="{cx}" y="716" font-size="10.5" fill="#c8e6c9" text-anchor="middle">'
+        f"SW0–3 zonas · SW15 vigia a ESP32</text>"
+    )
+
+
+def overview(pins: dict) -> Fig:
+    fig = Fig(
+        "Visão geral da montagem",
+        "Todos os sinais entre a Basys 3, os sensores, a ESP32 e os atuadores "
+        "(alimentação em detalhe nas figuras de cada Pmod)",
+        "",
+        pins,
+    )
+
+    def pin(sig: str) -> str:
+        return pins[sig][0]
+
+    basys_board(fig)
+    header_v(fig, "JA", "JA", "left", 250)
+    header_v(fig, "XA", "JXADC", "left", 520)
+    header_v(fig, "JB", "JB", "right", 250)
+    header_v(fig, "JC", "JC", "right", 520)
+
+    # zonas 1 e 2 (JA)
+    y = side_module(
+        fig,
+        "pir",
+        "left",
+        96,
+        "Zona 1 · PIR HC-SR501",
+        "presença · 5 V externo",
+        [("OUT", f"OUT → {pin('z1_pir')}")],
+    )
+    y = side_module(
+        fig,
+        "us",
+        "left",
+        y,
+        "Zona 2 · HC-SR04",
+        "ultrassom · 5 V externo",
+        [("ECHO", f"ECHO → divisor → {pin('z2_echo')}"), ("TRIG", f"TRIG ← {pin('z2_trig')}")],
+        "#0277bd",
+    )
+    y = side_module(
+        fig,
+        "opt",
+        "left",
+        y,
+        "Zona 1 · Óptico FC-51",
+        "ativo em 0 · 3,3 V",
+        [("OUT", f"OUT → {pin('z1_opt')}")],
+        "#2e7d32",
+    )
+    side_module(
+        fig,
+        "reed",
+        "left",
+        y,
+        "Zona 2 · Reed",
+        "porta · A no 3,3 V",
+        [("B", f"B → {pin('z2_reed')}")],
+        "#6a1b9a",
+    )
+    wire_group(
+        fig,
+        [
+            ("pir.OUT", pin("z1_pir"), SIGNAL[0]),
+            ("us.ECHO", pin("z2_echo"), SIGNAL[3]),
+            ("us.TRIG", pin("z2_trig"), SIGNAL[4]),
+            ("opt.OUT", pin("z1_opt"), SIGNAL[1]),
+            ("reed.B", pin("z2_reed"), SIGNAL[2]),
+        ],
+        "left",
+    )
+
+    # zonas 3 e 4 (JXADC)
+    y = side_module(
+        fig,
+        "ir",
+        "left",
+        y + 104,
+        "Zona 3 · IR FC-51",
+        "reflexivo · ativo em 0",
+        [("OUT", f"OUT → {pin('z3_ir')}")],
+        "#2e7d32",
+    )
+    y = side_module(
+        fig, "vib", "left", y, "Zona 3 · SW-420", "vibração", [("DO", f"DO → {pin('z3_vib')}")]
+    )
+    y = side_module(
+        fig,
+        "mic",
+        "left",
+        y,
+        "Zona 4 · KY-038",
+        "som · saída digital",
+        [("D0", f"D0 → {pin('z4_mic')}")],
+        "#ad1457",
+    )
+    side_module(
+        fig,
+        "cap",
+        "left",
+        y,
+        "Zona 4 · TTP223",
+        "toque",
+        [("IO", f"I/O → {pin('z4_cap')}")],
+        "#00838f",
+    )
+    wire_group(
+        fig,
+        [
+            ("ir.OUT", pin("z3_ir"), SIGNAL[1]),
+            ("vib.DO", pin("z3_vib"), SIGNAL[0]),
+            ("mic.D0", pin("z4_mic"), SIGNAL[2]),
+            ("cap.IO", pin("z4_cap"), SIGNAL[3]),
+        ],
+        "left",
+    )
+
+    # ESP32 (JB)
+    y = side_module(
+        fig,
+        "esp",
+        "right",
+        96,
+        "ESP32 DevKit",
+        "gateway Wi-Fi · USB própria",
+        [
+            ("TX", f"{pin('esp_rx')} ← GPIO17 (TX2)"),
+            ("EN", f"{pin('esp_rst')} → 1 kΩ + NPN → EN"),
+            ("RX", f"{pin('esp_tx')} → GPIO16 (RX2)"),
+            ("HB", f"{pin('esp_hb')} ← GPIO4 (heartbeat)"),
+            ("DEG", f"{pin('esp_deg')} → GPIO34 (degradado)"),
+            ("GND", "GND comum"),
+        ],
+        "#37474f",
+    )
+    wire_group(
+        fig,
+        [
+            ("esp.TX", pin("esp_rx"), SIGNAL[0]),
+            ("esp.EN", pin("esp_rst"), SIGNAL[5]),
+            ("esp.RX", pin("esp_tx"), SIGNAL[1]),
+            ("esp.HB", pin("esp_hb"), SIGNAL[2]),
+            ("esp.DEG", pin("esp_deg"), SIGNAL[3]),
+            ("esp.GND", "JB5", BLACK),
+        ],
+        "right",
+    )
+    fig.add(
+        f'<rect x="{W - 290}" y="{y}" width="250" height="44" rx="22" fill="#e3f2fd" '
+        f'stroke="#90caf9"/><text x="{W - 165}" y="{y + 27}" font-size="12" fill="#0d47a1" '
+        f'text-anchor="middle">Wi-Fi → MQTT/TLS → backend → painel</text>'
+    )
+
+    # atuadores (JC)
+    y = side_module(
+        fig,
+        "l0",
+        "right",
+        470,
+        "Sirene",
+        "carga 5–12 V · fonte externa",
+        [("IN", f"{pin('sirene')} → 1 kΩ + TIP120")],
+        "#795548",
+    )
+    y = side_module(
+        fig,
+        "l1",
+        "right",
+        y,
+        "Estrobo",
+        "carga 5–12 V · fonte externa",
+        [("IN", f"{pin('estrobo')} → 1 kΩ + TIP120")],
+        "#795548",
+    )
+    side_module(
+        fig,
+        "l2",
+        "right",
+        y,
+        "Relé da bomba de névoa",
+        "diodo 1N4007 na bobina",
+        [("IN", f"{pin('nevoa')} → 1 kΩ + TIP120")],
+        "#795548",
+    )
+    wire_group(
+        fig,
+        [
+            ("l0.IN", pin("sirene"), SIGNAL[0]),
+            ("l1.IN", pin("estrobo"), SIGNAL[1]),
+            ("l2.IN", pin("nevoa"), SIGNAL[2]),
+        ],
+        "right",
+    )
+
+    fig.add(
+        '<rect x="470" y="762" width="380" height="88" rx="10" fill="#fff8e1" stroke="#ffb300"/>'
+        '<text x="486" y="786" font-size="12.5" fill="#4e342e">Tudo em 3,3 V na Basys 3; GND comum.'
+        '</text><text x="486" y="806" font-size="12.5" fill="#4e342e">PIR e HC-SR04: 5 V externo '
+        '(ECHO com divisor).</text><text x="486" y="826" font-size="12.5" fill="#4e342e">'
+        "Posição dos Pmods ilustrativa: confira</text>"
+        '<text x="486" y="844" font-size="12.5" fill="#4e342e">a serigrafia (JA, JB, JC, JXADC).'
+        "</text>"
+    )
+    return fig
+
+
 FIGURES = {
+    "visao_geral.svg": overview,
     "zonas_1_2.svg": zones_1_2,
     "zonas_3_4.svg": zones_3_4,
     "esp32_basys3.svg": esp32_link,
