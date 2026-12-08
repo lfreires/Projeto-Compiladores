@@ -190,7 +190,7 @@ Montagem na protoboard:
 | SW8–SW10 | Modo de teste: 000 normal, 001 só A, 010 só B, 011 A+B, 100 A+falha, 101 falha, 110 repouso |
 | SW15 | Supervisionar a ESP32 (HEARTBEAT/EN_RESET) |
 | BTNC | Reset |
-| BTNU | Reconhecer a degradação (zona em repouso e sem falha) |
+| BTNU | Limpar o aviso de degradação (LD4–LD7 e o "U" do display); só funciona com a zona em repouso e sem falha |
 | BTNL / BTNR | Armar / desarmar |
 | LD0–LD3 | Zona 1–4 em alarme |
 | LD4–LD7 | Zona 1–4 degradada |

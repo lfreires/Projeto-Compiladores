@@ -692,7 +692,8 @@ def asm_board(top: Fig, height: float) -> None:
     labels = [
         (y_disp + 96, "display: A030 = armando em 30 s"),
         (y_btn + 72, "L arma · R desarma"),
-        (y_btn + 92, "U reconhece · C reset"),
+        (y_btn + 92, "U limpa aviso de degradação"),
+        (y_btn + 112, "C reset"),
         (y_led + 36, "LD15 … LD0"),
         (y_led + 104, "SW15 … SW0"),
         (y_led + 124, "SW0–3 zonas · SW15 vigia a ESP32"),
