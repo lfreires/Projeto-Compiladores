@@ -39,7 +39,7 @@ simulação automática, Block Design reproduzível por script e guia de ligaç�
 - [x] CA-4 Testbench do enlace: quadros iguais byte a byte aos da referência `tools/fpga_protocol.py` (STATE, ACK, RESULT, repetido, CRC errado, STATE_REQUEST, periódico).
 - [x] CA-5 Testbench da supervisão: sem ação com a chave desligada, reset após 2 s, desiste após 3, recupera com batimento.
 - [x] CA-6 Testbench do sistema: armar pelo botão, disparo pela zona 1, desarme por UART, conferindo o `STATE` que a ESP32 recebe.
-- [ ] CA-7 Vivado 2018.2: `build.tcl` cria o Block Design, valida e gera o bitstream sem violação de tempo.
+- [x] CA-7 Vivado 2018.2: `build.tcl` cria o Block Design, valida e gera o bitstream sem violação de tempo.
 - [ ] CA-8 Na placa: ESP32 com firmware `release` publica o retrato da FPGA (origem `fpga`) e o painel arma/desarma a central.
 - [ ] CA-9 Montagem conforme `docs/hardware/BASYS3_PINOUT.md`, com a lista de conferência (seção 7) cumprida.
 
@@ -49,3 +49,5 @@ simulação automática, Block Design reproduzível por script e guia de ligaç�
 | 2026-12-07 | WS-D | Projeto original (`project_Seguranca`, Vivado 2018.2) revisado | 11 fontes, 4 testbenches e 5 scripts Tcl; MEFs de zona idênticas, handshake GPIO com a ESP32 (substituído pela UART v1), IPs de cola no BD, logs e caches |
 | 2026-12-07 | WS-D | `.\tools\fpga_sim.ps1` (GHDL 5.0.1) | Síntese de verificação ok (sem latches nem avisos); 5 testbenches passando: zona (8 casos), central (10), supervisão (5), enlace (12, contra a referência) e sistema (4) |
 | 2026-12-07 | WS-D | `uv run tools/fpga_protocol.py --check` | JSON e pacote VHDL dos vetores em dia |
+| 2026-12-08 | WS-D | `.\tools\fpga_build.ps1 projeto` (Vivado 2018.2 em `D:\Xilinx`) | Block Design `central_perimetral` criado e validado: 0 erros, 0 avisos críticos; 8 avisos de metadado (`ASSOCIATED_BUSIF` no `clk` dos blocos) |
+| 2026-12-08 | WS-D | `.\tools\fpga_build.ps1` (Block Design → síntese → implementação → bitstream) | CA-7: `central_perimetral.bit` gerado; timing atendido (WNS +1,696 ns, WHS +0,049 ns, 0 falhas); 968 LUTs (4,65%), 1.085 registradores (2,61%), 66 pinos |

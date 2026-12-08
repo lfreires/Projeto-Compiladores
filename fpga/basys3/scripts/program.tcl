@@ -2,7 +2,7 @@
 #   vivado -mode batch -source fpga/basys3/scripts/program.tcl
 # A gravacao fica na memoria da FPGA (some ao desligar a placa).
 
-set bit [file normalize "[file dirname [info script]]/../build/central_perimetral.bit"]
+set bit "[file dirname [file dirname [file join [pwd] [info script]]]]/build/central_perimetral.bit"
 if {![file exists $bit]} { error "Bitstream nao encontrado: rode build.tcl antes ($bit)" }
 
 open_hw
