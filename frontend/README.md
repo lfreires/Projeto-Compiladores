@@ -1,6 +1,6 @@
 # Painel perimétrico
 
-Interface de acompanhamento da FT-001, comandos de arme/desarme da FT-002, autenticação da FT-003 e estatísticas da FT-005: Login, Painel, Histórico, Estatísticas e Auditoria. O estado exibido vem somente do overview reportado pela central. Pedidos de comando são acompanhados separadamente, até o resultado.
+Interface de acompanhamento da FT-001, comandos de arme/desarme da FT-002, autenticação da FT-003, manutenção e diagnóstico da FT-004 e estatísticas da FT-005: Login, Painel, Histórico, Estatísticas, Diagnóstico e Auditoria. O estado exibido vem somente do overview reportado pela central. Pedidos de comando são acompanhados separadamente, até o resultado.
 
 ## Desenvolvimento
 
@@ -13,7 +13,7 @@ $env:VITE_USE_FIXTURES="true"
 pnpm dev
 ```
 
-Abra `http://localhost:5173/?fixture=alarm`. Cenários: `alarm`, `offline` e `empty`. Os dados vêm diretamente de `../contracts/api/examples/`, sem cópias locais e sem abrir SSE. As datas originais dos exemplos são preservadas; novos comandos simulados usam o horário do clique. O tempo relativo acompanha o relógio do navegador. O indicador `stale` continua sendo o valor do contrato, sem cálculo local.
+Abra `http://localhost:5173/?fixture=alarm`. Cenários: `alarm`, `offline`, `empty` e `maintenance`. Os dados vêm diretamente de `../contracts/api/examples/`, sem cópias locais e sem abrir SSE. As datas originais dos exemplos são preservadas; novos comandos simulados usam o horário do clique. O tempo relativo acompanha o relógio do navegador. O indicador `stale` continua sendo o valor do contrato, sem cálculo local.
 
 O modo de demonstração começa no login. `bruno` entra como morador; os demais nomes usam o exemplo de admin. Qualquer senha preenchida funciona, exceto `errada`, que simula 401 no login e 403 no desarme. Para simular o bloqueio, abra `/login?login=blocked`; para bloquear a senha do desarme, entre a partir de `/?disarm=blocked`. A sessão de demonstração fica apenas em memória e acaba ao recarregar a página. Auditoria usa `auth/audit.list.json` e só abre para admin.
 
@@ -38,6 +38,16 @@ Os atalhos de 24 h, 7 dias (padrão) e 30 dias usam janelas móveis, atualizadas
 O Histórico mantém central, zona, tipo, período e inclusão de testes na URL. Um link com intervalo livre preserva as datas exatas; atalhos representam períodos relativos ao instante da consulta. São exibidos até 50 eventos, ordenados pelo recebimento mais recente, com início inclusivo e fim exclusivo. A chave de testes mantém o padrão já existente do Histórico (incluídos).
 
 Em demonstração, Estatísticas usa os exemplos fixos do contrato: `stats.week.json` por padrão, `stats.zone.json` para zona 1 e `stats.only_test.json` para um intervalo de 24 h sem testes (este cenário tem precedência). Os filtros escolhem esses exemplos, sem recalcular seus números. A tela informa o período, a zona e a inclusão de testes efetivamente descritos no exemplo; por isso podem diferir dos controles. Os demais filtros não geram novas métricas simuladas. Já o Histórico aplica os filtros localmente sobre `events.list.json`, usando `received_at`. Esses exemplos não demonstram a atualização de estatísticas por um disparo real.
+
+## Manutenção e Diagnóstico
+
+O painel mostra a zona isolada pelo estado `ISOLADA`, o selo "Em falha" pela flag `fault` e "Degradada" por `deg` ou pelo estado `AL_DEG`. Os selos podem coexistir; falha e isolamento usam apresentação de manutenção. `AL_DEG` continua sendo alarme e a flag `al` pode aparecer como "Alarme ativo". O aviso de modo degradado usa somente `DeviceOverview.degraded`, sem inferência pelas zonas ou pelos sensores.
+
+Eventos `fault` mostram "Falha ativada", "Falha encerrada" ou "Falha" conforme `fault_active` seja verdadeiro, falso ou ausente/nulo. `zone_fault` aparece como "Falha de zona"; códigos desconhecidos são preservados. O filtro de tipo do Histórico continua usando `fault`.
+
+Diagnóstico abre somente para admin e compartilha a central selecionada. O acesso direto de morador mostra "Sem permissão" antes de montar consultas da central. Os dados usam o overview existente, atualizado a cada 15 s e pelos avisos SSE, incluindo `diag`; não há endpoint novo. Memória usa kB decimais (1000 bytes), Wi-Fi usa dBm e qualidade Bom (≥ −60), Regular (≥ −75) ou Fraco. Tempo ligado e horário são os do último diagnóstico recebido, sem avanço local do contador. Firmware, boot, motivo do reset e horários de conexão continuam disponíveis quando ainda não existe `diag`; offline mantém os últimos dados com aviso de desatualização. Valores ausentes são informados e resets desconhecidos são exibidos como vieram.
+
+O cenário `?fixture=maintenance` carrega `device.maintenance.json` e acrescenta `events.faults.json` ao Histórico. Inclui falha, isolamento, alarme degradado e diagnóstico com fila/reconexões; para morador, `diag` continua nulo. O cenário `empty` permite conferir o estado de espera do Diagnóstico. Os menus preservam somente `device_id`, `fixture`, `command`, `login` e `disarm`, evitando transportar filtros de uma tela para outra. Links compartilháveis do Histórico continuam preservando seus próprios filtros.
 
 ## Organização
 
@@ -77,4 +87,6 @@ Vitest também cobre sessão revogada e limpeza do cache, destinos internos segu
 
 Vitest cobre também parâmetros da API v0.4, intervalo com fuso, precisão de milissegundos nas janelas móveis, chave padrão de testes, aviso de ocultos e seu botão, proporção nula, durações, série horária/diária, filtros compartilháveis e invalidação de estatísticas pelo SSE. A inspeção da FT-005 inclui Estatísticas e Histórico em 375 px e 1440 px nos dois temas, tabela alternativa do gráfico e comparação com API real e simulador (CA-6, CA-7 e CA-8).
 
-As evidências de execução ficam nas tabelas das specs FT-001, FT-002, FT-003 e FT-005. A validação com simulador e as medições ponta a ponta exigem integração com o backend; o LWT e os ensaios físicos da ESP32 exigem hardware. Testes isolados do frontend não demonstram esses critérios.
+Vitest cobre também combinações dos selos de manutenção, modo degradado, falhas ativadas/encerradas sem confundir `false` com ausência, código desconhecido, limites de RSSI, kB, tempo ligado, resets, `diag` ausente e acesso por papel. Os links dos menus são verificados nos layouts móvel e desktop. A inspeção da FT-004 percorre Painel, Histórico e Diagnóstico em 375 px e 1440 px, nos dois temas, além dos dados da API real e do simulador.
+
+As evidências de execução ficam nas tabelas das specs FT-001, FT-002, FT-003, FT-004 e FT-005. A validação com simulador e as medições ponta a ponta exigem integração com o backend; o LWT e os ensaios físicos da ESP32 exigem hardware. Testes isolados do frontend não demonstram esses critérios.

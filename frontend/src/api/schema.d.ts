@@ -389,6 +389,8 @@ export interface components {
             degraded: boolean | null;
             /** Fault Code */
             fault_code: string | null;
+            /** Fault Active */
+            fault_active?: boolean | null;
             /** Reason */
             reason: string | null;
             /** Origin */

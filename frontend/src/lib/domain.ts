@@ -15,6 +15,7 @@ import {
   XCircle,
   Wifi,
   WifiOff,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react'
 import type { components } from '../api/schema'
@@ -103,6 +104,53 @@ export const centralPresentation = (
 ) => lookup(centralStates, value)
 export const eventPresentation = (value: components['schemas']['EventOut']['type']) =>
   lookup(eventTypes, value)
+
+export const maintenance = {
+  fault: { label: 'Em falha', tone: 'warning', icon: Wrench },
+  degraded: { label: 'Degradada', tone: 'warning', icon: TriangleAlert },
+  alarm: { label: 'Alarme ativo', tone: 'alarm', icon: BellRing },
+} satisfies Record<string, Presentation>
+export const degradedModeText = 'Modo degradado: há zona isolada, em falha ou degradada'
+export function zoneMaintenance(zone: components['schemas']['ZoneOut']): Presentation[] {
+  const badges: Presentation[] = []
+  if (zone.fault) badges.push(maintenance.fault)
+  if (zone.deg || zone.state === 'AL_DEG') badges.push(maintenance.degraded)
+  if (zone.al && !['CONFIRMA', 'AL_NORMAL', 'AL_DEG'].includes(zone.state))
+    badges.push(maintenance.alarm)
+  return badges
+}
+export function faultPresentation(
+  event: Pick<components['schemas']['EventOut'], 'type' | 'fault_active'>,
+): Presentation {
+  if (event.type !== 'fault') return eventPresentation(event.type)
+  return {
+    label:
+      event.fault_active === true
+        ? 'Falha ativada'
+        : event.fault_active === false
+          ? 'Falha encerrada'
+          : 'Falha',
+    tone: event.fault_active === false ? 'ok' : 'warning',
+    icon: event.fault_active === false ? CheckCircle2 : Wrench,
+  }
+}
+export const faultCodeLabel = (code: string | null) =>
+  code === 'zone_fault' ? 'Falha de zona' : code
+const resetReasons: Record<string, string> = {
+  POWERON: 'Ligação da alimentação',
+  TASK_WDT: 'Watchdog de tarefa',
+  SOFTWARE: 'Reinicialização por software',
+  PANIC: 'Falha crítica',
+  INT_WDT: 'Watchdog de interrupção',
+  WDT: 'Watchdog',
+  BROWNOUT: 'Queda de tensão',
+  EXTERNAL: 'Reset externo',
+  DEEPSLEEP: 'Retorno do sono profundo',
+  SDIO: 'Reset por SDIO',
+  UNKNOWN: 'Desconhecido',
+}
+export const resetReasonLabel = (value: string | null) =>
+  value == null ? 'Não informado' : Object.hasOwn(resetReasons, value) ? resetReasons[value] : value
 export const originLabel = (value: string | null) =>
   value === 'debug'
     ? 'Depuração'

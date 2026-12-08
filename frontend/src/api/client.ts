@@ -105,7 +105,7 @@ export async function getAudit(limit = 50, signal?: AbortSignal): Promise<Audit[
 
 export function fixtureScenario() {
   const value = new URLSearchParams(window.location.search).get('fixture')
-  return value === 'offline' || value === 'empty' ? value : 'alarm'
+  return value === 'offline' || value === 'empty' || value === 'maintenance' ? value : 'alarm'
 }
 async function fixtureDevice(): Promise<Device> {
   const scenario = fixtureScenario()
@@ -114,7 +114,9 @@ async function fixtureDevice(): Promise<Device> {
       ? (await import('../../../contracts/api/examples/device.offline_stale.json')).default
       : scenario === 'empty'
         ? (await import('../../../contracts/api/examples/device.never_reported.json')).default
-        : (await import('../../../contracts/api/examples/device.alarm.json')).default
+        : scenario === 'maintenance'
+          ? (await import('../../../contracts/api/examples/device.maintenance.json')).default
+          : (await import('../../../contracts/api/examples/device.alarm.json')).default
   const overview = (await import('./commandFixtures')).fixtureOverview(device)
   const user = (await import('./authFixtures')).fixtureMe()
   return user.role === 'admin' ? overview : { ...overview, diag: null }
@@ -135,7 +137,14 @@ export async function getDevice(id: string, signal?: AbortSignal): Promise<Devic
 export async function getEvents(filters: EventFilters, signal?: AbortSignal): Promise<Event[]> {
   if (USE_FIXTURES) {
     return authenticatedFixture(async () => {
-      const events = (await import('../../../contracts/api/examples/events.list.json')).default
+      const original = (await import('../../../contracts/api/examples/events.list.json')).default
+      const events: Event[] =
+        fixtureScenario() === 'maintenance'
+          ? [
+              ...original,
+              ...(await import('../../../contracts/api/examples/events.faults.json')).default,
+            ]
+          : original
       return events
         .filter(
           (event) =>
