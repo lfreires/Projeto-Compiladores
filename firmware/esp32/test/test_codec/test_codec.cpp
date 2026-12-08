@@ -32,7 +32,7 @@ static JsonDocument parse(const char* json) {
 
 static void test_zone_event_matches_contract_example() {
   char out[384];
-  const Change change{ChangeKind::Zone, 1};
+  const Change change{ChangeKind::Zone, 1, false};
   const size_t length = codec_encode_event(sample_meta("2026-12-03T14:05:12.345Z"),
                                            sample_report(), change, "debug_button", out,
                                            sizeof(out));
@@ -54,9 +54,31 @@ static void test_zone_event_matches_contract_example() {
   TEST_ASSERT_EQUAL_STRING("debug_button", doc["reason"]);
 }
 
+static void test_fault_event_carries_code_and_whether_it_is_active() {  // FT-004
+  char out[384];
+  CentralReport report = sample_report();
+  report.zones[1].fault = true;
+  report.degraded = true;
+  const Change change{ChangeKind::Fault, 2, true};
+  TEST_ASSERT_GREATER_THAN(0, codec_encode_event(sample_meta("2026-12-05T18:19:10.500Z"), report,
+                                                 change, "debug_scenario", out, sizeof(out)));
+  JsonDocument doc = parse(out);
+  TEST_ASSERT_EQUAL_STRING("fault", doc["type"]);
+  TEST_ASSERT_EQUAL(2, doc["zone"].as<int>());
+  TEST_ASSERT_EQUAL_STRING("zone_fault", doc["fault_code"]);
+  TEST_ASSERT_TRUE(doc["fault_active"].as<bool>());
+  TEST_ASSERT_FALSE(doc["zone_state"].is<const char*>());
+  TEST_ASSERT_TRUE(doc["degraded"].as<bool>());
+
+  const Change ended{ChangeKind::Fault, 2, false};
+  TEST_ASSERT_GREATER_THAN(0, codec_encode_event(sample_meta(nullptr), report, ended,
+                                                 "debug_scenario", out, sizeof(out)));
+  TEST_ASSERT_FALSE(parse(out)["fault_active"].as<bool>());
+}
+
 static void test_central_event_has_no_zone_and_null_ts_without_clock() {
   char out[384];
-  const Change change{ChangeKind::Central, 0};
+  const Change change{ChangeKind::Central, 0, false};
   TEST_ASSERT_GREATER_THAN(0, codec_encode_event(sample_meta(nullptr), sample_report(), change,
                                                  nullptr, out, sizeof(out)));
   JsonDocument doc = parse(out);
@@ -101,7 +123,7 @@ static void test_diag_fields() {
 
 static void test_small_buffer_returns_zero_instead_of_truncating() {
   char out[40];
-  const Change change{ChangeKind::Zone, 1};
+  const Change change{ChangeKind::Zone, 1, false};
   TEST_ASSERT_EQUAL(0, codec_encode_event(sample_meta(nullptr), sample_report(), change,
                                           "debug_button", out, sizeof(out)));
 }
@@ -234,6 +256,7 @@ int main() {
   RUN_TEST(test_impossible_dates_are_rejected);
   RUN_TEST(test_cmd_id_is_normalized_to_lowercase);
   RUN_TEST(test_zone_event_matches_contract_example);
+  RUN_TEST(test_fault_event_carries_code_and_whether_it_is_active);
   RUN_TEST(test_central_event_has_no_zone_and_null_ts_without_clock);
   RUN_TEST(test_state_has_four_zones_and_optional_sensors);
   RUN_TEST(test_lwt_status_has_only_required_fields);

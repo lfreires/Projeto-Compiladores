@@ -31,7 +31,11 @@ struct DiagInfo {
   uint32_t mqtt_reconnects;
 };
 
-// `event` para uma mudança calculada por report_diff (zone_state_changed ou central_state_changed).
+// Código do evento `fault` de zona (contrato MQTT v1, FT-004): sinal F_Z da central.
+constexpr const char* FAULT_CODE_ZONE = "zone_fault";
+
+// `event` para uma mudança calculada por report_diff (zone_state_changed, central_state_changed
+// ou fault).
 size_t codec_encode_event(const MessageMeta& meta, const CentralReport& report, const Change& change,
                           const char* reason, char* out, size_t capacity);
 
