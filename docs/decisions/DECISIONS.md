@@ -31,6 +31,8 @@ quando o Spec Definition Package completo for montado.
 | D-023 | Nas estatísticas, um disparo é um incidente (várias zonas no mesmo episódio contam 1; por zona, conta cada zona envolvida) | Aprovada |
 | D-024 | Eventos de teste ficam fora das estatísticas por padrão, com chave "Incluir testes" e aviso quando só há dados de teste | Aprovada |
 | D-025 | Período por atalhos (24 h, 7 dias, 30 dias) ou início/fim livres; gráficos por hora até 48 h, senão por dia, no fuso de São Paulo | Aprovada |
+| D-028 | Projeto da Basys 3 no repositório: Block Design oficial gerado por script Tcl (módulos VHDL como blocos), top em VHDL com as mesmas ligações para a simulação com GHDL no CI (FT-011) | Aprovada |
+| D-029 | Zona 3 passa a ser vibração (SW-420) + infravermelho reflexivo (FC-51/TCRT5000, saída ativa em 0), no lugar do sensor de força | Aprovada |
 
 ## Decisões pendentes
 

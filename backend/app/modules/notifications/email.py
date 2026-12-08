@@ -12,7 +12,7 @@ from app.core.config import Settings
 _ZONE_LABELS = {
     1: "Z1 — presença (PIR) + óptico",
     2: "Z2 — magnético (reed) + ultrassônico",
-    3: "Z3 — vibração + força",
+    3: "Z3 — vibração + IR",
     4: "Z4 — som + capacitivo",
 }
 

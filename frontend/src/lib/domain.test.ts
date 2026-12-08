@@ -44,7 +44,7 @@ describe('apresentação de todos os estados do contrato MQTT e tipos de evento 
   it.each([
     [1, ['Presença', 'Óptico']],
     [2, ['Porta (reed)', 'Ultrassom']],
-    [3, ['Vibração', 'Pressão']],
+    [3, ['Vibração', 'Infravermelho']],
     [4, ['Som', 'Toque']],
   ])('zona %s mantém os sensores A/B definidos', (zone, sensors) =>
     expect(zoneInfo(Number(zone)).sensors).toEqual(sensors),

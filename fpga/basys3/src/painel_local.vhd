@@ -2,7 +2,8 @@
 --
 -- Concentra a "cola" para que o nivel mais alto (VHDL ou Block Design) seja so ligacao de blocos.
 --   btnC reset | btnU reconhece degradacao | btnL armar | btnR desarmar
---   sw(7..6) zona em teste | sw(10..8) modo de teste (tabela em perimeter_pkg)
+--   sw(3..0) zonas ativas | sw(5..4) atraso | sw(7..6) zona em teste
+--   sw(10..8) modo de teste (tabela em perimeter_pkg) | sw(15) supervisionar a ESP32
 --   LEDs: 3..0 alarme | 7..4 degradada | 11..8 pronta | 12 teste | 13 recusa
 --         14 ESP32 sem batimento | 15 sirene
 library ieee;
@@ -15,13 +16,16 @@ entity painel_local is
     port (
         clk                    : in  std_logic;
         btnC, btnU, btnL, btnR : in  std_logic;
-        test_zona              : in  std_logic_vector(1 downto 0);   -- sw(7..6)
-        test_modo              : in  std_logic_vector(2 downto 0);   -- sw(10..8)
+        sw                     : in  std_logic_vector(15 downto 0);
         al, deg, pronta, teste : in  std_logic_vector(ZONES-1 downto 0);
         recusa, hb_lost, sirene : in std_logic;
         rst                    : out std_logic;
         tick_1s                : out std_logic;
         arm_pulse, disarm_pulse, ack_deg : out std_logic;
+        en_zonas               : out std_logic_vector(ZONES-1 downto 0);
+        en_z1, en_z2, en_z3, en_z4 : out std_logic;
+        atraso                 : out std_logic_vector(1 downto 0);
+        supervisao             : out std_logic;
         test_mode_z1, test_mode_z2, test_mode_z3, test_mode_z4 : out std_logic_vector(2 downto 0);
         degradado              : out std_logic;   -- alguma zona degradada (MODO_DEGRADADO)
         degradado_display      : out std_logic;   -- idem ou ESP32 sem batimento
@@ -64,10 +68,14 @@ begin
     arm_pulse    <= arm_b and not arm_prev;
     disarm_pulse <= dis_b and not dis_prev;
 
-    test_mode_z1 <= route(0, test_zona, test_modo);
-    test_mode_z2 <= route(1, test_zona, test_modo);
-    test_mode_z3 <= route(2, test_zona, test_modo);
-    test_mode_z4 <= route(3, test_zona, test_modo);
+    test_mode_z1 <= route(0, sw(7 downto 6), sw(10 downto 8));
+    test_mode_z2 <= route(1, sw(7 downto 6), sw(10 downto 8));
+    test_mode_z3 <= route(2, sw(7 downto 6), sw(10 downto 8));
+    test_mode_z4 <= route(3, sw(7 downto 6), sw(10 downto 8));
+    en_zonas <= sw(3 downto 0);
+    en_z1 <= sw(0); en_z2 <= sw(1); en_z3 <= sw(2); en_z4 <= sw(3);
+    atraso     <= sw(5 downto 4);
+    supervisao <= sw(15);
 
     deg_any   <= '1' when deg /= "0000" else '0';
     teste_any <= '1' when teste /= "0000" else '0';

@@ -124,6 +124,18 @@ jobs:
       - name: Analisar firmware de produção (origem FPGA)
         run: pio check -e release --fail-on-defect high --fail-on-defect medium --fail-on-defect low
 
+  fpga:
+    name: fpga
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Simular testbenches e conferir a síntese (GHDL)
+        working-directory: fpga/basys3
+        run: docker run --rm -v "$PWD:/w" -w /w ghdl/ghdl:5.0.1-mcode-ubuntu-24.04 sh sim/run.sh
+
   secrets:
     name: secrets
     runs-on: ubuntu-24.04

@@ -63,7 +63,7 @@ interno. Sair encerra a sessão no servidor antes de limpar o cache. O erro do S
 | `DISPARO` | Disparo | alarm | `BellRing` |
 
 Zonas exibem nome e sensores (`src/lib/zones.ts`): Z1 Presença + Óptico; Z2 Porta (reed) +
-Ultrassom; Z3 Vibração + Pressão; Z4 Som + Toque.
+Ultrassom; Z3 Vibração + IR; Z4 Som + Toque.
 
 Animação apenas para alarme ativo e respeitando `prefers-reduced-motion`. Tipografia e espaçamento
 padrão do shadcn/ui; números e horários com `tabular-nums`.

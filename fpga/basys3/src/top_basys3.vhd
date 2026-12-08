@@ -62,14 +62,16 @@ architecture rtl of top_basys3 is
     signal res_valid, res_ok          : std_logic;
     signal res_reason                 : std_logic_vector(1 downto 0);
     signal deg_any, deg_disp, teste_any, hb_lost : std_logic;
-    signal sir                        : std_logic;
+    signal sir, supervisao            : std_logic;
+    signal en_zonas                   : std_logic_vector(ZONES-1 downto 0);
+    signal en_z                       : std_logic_vector(ZONES-1 downto 0);
+    signal atraso                     : std_logic_vector(1 downto 0);
 begin
 
     u_painel : entity work.painel_local generic map (CLK_HZ => CLK_HZ)
-        port map (clk, btnC, btnU, btnL, btnR, sw(7 downto 6), sw(10 downto 8),
-                  al, deg, pronta, teste, recusa, hb_lost, sir,
-                  rst, tick_1s, arm_p, dis_p, ack_deg, tm1, tm2, tm3, tm4,
-                  deg_any, deg_disp, teste_any, led);
+        port map (clk, btnC, btnU, btnL, btnR, sw, al, deg, pronta, teste, recusa, hb_lost, sir,
+                  rst, tick_1s, arm_p, dis_p, ack_deg, en_zonas, en_z(0), en_z(1), en_z(2), en_z(3),
+                  atraso, supervisao, tm1, tm2, tm3, tm4, deg_any, deg_disp, teste_any, led);
 
     -- Condicionamento: (A, B, falha externa, falha interna) de cada zona.
     u_hcsr : entity work.hcsr04 generic map (CLK_HZ => CLK_HZ)
@@ -89,13 +91,13 @@ begin
 
     gen_zona : for z in 0 to ZONES-1 generate
         u_z : entity work.mef_zona generic map (CLK_HZ => CLK_HZ)
-            port map (clk, rst, sw(z), armada, a_q(z), b_q(z), f_q(z), ack_deg,
+            port map (clk, rst, en_z(z), armada, a_q(z), b_q(z), f_q(z), ack_deg,
                       al(z), deg(z), pronta(z), estados(3*z+2 downto 3*z));
     end generate;
 
     u_central : entity work.mef_central
-        port map (clk, rst, tick_1s, al, deg, pronta, sw(3 downto 0), arm_p, dis_p,
-                  cmd_valid, cmd_disarm, sw(5 downto 4), res_valid, res_ok, res_reason,
+        port map (clk, rst, tick_1s, al, deg, pronta, en_zonas, arm_p, dis_p,
+                  cmd_valid, cmd_disarm, atraso, res_valid, res_ok, res_reason,
                   central, armada, seg_rest, zona_prio, recusa, sir, estrobo, nevoa);
 
     u_link : entity work.esp_link generic map (CLK_HZ => CLK_HZ)
@@ -103,7 +105,7 @@ begin
                   al, deg, f_q, a_q, b_q, cmd_valid, cmd_disarm, res_valid, res_ok, res_reason);
 
     u_sup : entity work.esp_supervisor generic map (CLK_HZ => CLK_HZ)
-        port map (clk, rst, sw(15), esp_hb, esp_rst, hb_lost);
+        port map (clk, rst, supervisao, esp_hb, esp_rst, hb_lost);
 
     u_disp : entity work.disp_7seg
         port map (clk, rst, central, deg_disp, teste_any, recusa, seg_rest, zona_prio, seg, dp, an);

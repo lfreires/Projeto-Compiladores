@@ -1,6 +1,7 @@
 # Pinagem da ESP32 (WROOM-32 DevKit)
 
 Fonte de verdade em código: `firmware/esp32/include/app_config.h`. Este documento explica as escolhas.
+Ligação com a Basys 3, sensores e atuadores: [BASYS3_PINOUT.md](BASYS3_PINOUT.md).
 Modelo exato do DevKit (30 ou 38 pinos) e do chip: confirmar ao conectar a placa (a gravação com
 `pio run -t upload` imprime a linha `Chip is ESP32-...`).
 
