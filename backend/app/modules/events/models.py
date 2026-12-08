@@ -37,3 +37,11 @@ class Event(Base):
 
     incident_id: Mapped[int | None] = mapped_column(ForeignKey("incidents.id"), index=True)
     payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+
+    @property
+    def fault_active(self) -> bool | None:
+        """Só em eventos `fault`: se a falha começou (true) ou terminou (false)."""
+        if self.type != "fault" or not self.payload:
+            return None
+        value = self.payload.get("fault_active")
+        return value if isinstance(value, bool) else None

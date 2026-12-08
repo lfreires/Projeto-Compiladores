@@ -76,7 +76,7 @@ Todos os payloads são JSON UTF-8 com o campo `schema` identificando tipo e vers
 |---|---|
 | `zone_state_changed` | `zone` (1–4), `zone_state` |
 | `central_state_changed` | — |
-| `fault` | `fault_code`, `fault_active`; `zone` opcional |
+| `fault` | `fault_code`, `fault_active`; `zone` opcional. Gerado quando a flag `fault` de uma zona muda (FT-004); `fault_code` `zone_fault` |
 
 Campos opcionais: `reason` (texto curto, ex.: `debug_button`), `sensors` (`{a, b}` booleanos ou `null`).
 

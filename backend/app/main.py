@@ -67,7 +67,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             await task
 
 
-app = FastAPI(title="Sistema Perimétrico — API", version="0.4.0", lifespan=lifespan)
+app = FastAPI(title="Sistema Perimétrico — API", version="0.5.0", lifespan=lifespan)
 app.add_middleware(SessionCookieRenewal)
 app.include_router(auth_router)
 # Tudo abaixo exige sessão (FT-003); papéis são conferidos dentro de cada rota.

@@ -1,6 +1,6 @@
-# Contrato da API (REST + SSE) — v0.4
+# Contrato da API (REST + SSE) — v0.5
 
-**Status:** v0.4 = FT-001 + comandos (FT-002) + autenticação (FT-003) + histórico e estatísticas (FT-005) · **Especificação formal:** [`openapi.json`](openapi.json) · **Exemplos/fixtures:** [`examples/`](examples/)
+**Status:** v0.5 = FT-001 + comandos (FT-002) + autenticação (FT-003) + histórico e estatísticas (FT-005) + falhas e manutenção (FT-004) · **Especificação formal:** [`openapi.json`](openapi.json) · **Exemplos/fixtures:** [`examples/`](examples/)
 
 Consumido pelo painel React. O `openapi.json` é **gerado pelo backend** e versionado como contrato:
 mudanças nele exigem coordenação (regra R2 de `docs/engineering/ENGINEERING_GUIDELINES.md`) e regeneração dos tipos do front.
@@ -47,7 +47,7 @@ Valores de domínio (`zone_state`, `central_state`) e seus significados: [contra
 |---|---|---|
 | `zone_state_changed` | central | Zona mudou de estado (`zone`, `zone_state`) |
 | `central_state_changed` | central | Central mudou de estado (`central_state`) |
-| `fault` | central | Falha ativada/desativada (`fault_code`) |
+| `fault` | central | Falha ativada (`fault_active: true`) ou encerrada (`false`), com `fault_code` e `zone`. `fault_active` só existe neste tipo (v0.5); nos demais é `null` |
 | `device_online` | backend | Gateway conectou (`reason` = motivo do último reset) |
 | `device_offline` | backend | Gateway caiu (`reason = "lwt"`) |
 
@@ -149,6 +149,22 @@ Regras para o painel:
 
 Contas: só pelo script `python -m app.cli` (ver [ambiente local](../../docs/operations/LOCAL_ENVIRONMENT.md)).
 
+## Estados de manutenção e diagnóstico (FT-004)
+
+Nada novo no `DeviceOverview`: o painel combina os campos que já existem, sempre como **reportados
+pela central** (a FPGA decide; o painel só mostra).
+
+| Situação | Como reconhecer | Texto sugerido |
+|---|---|---|
+| Zona isolada | `zones[].state = "ISOLADA"` | "Isolada" (cobertura reduzida) |
+| Zona em falha | `zones[].fault = true` | "Em falha" |
+| Zona degradada | `zones[].deg = true` (inclui `AL_DEG` e isolada) | "Degradada" |
+| Central em modo degradado | `degraded = true` (`MODO_DEGRADADO`) | "Modo degradado: há zona isolada, em falha ou degradada" |
+| Saúde do gateway | `diag` (só admin, D-022): `free_heap`, `min_free_heap`, `wifi_rssi`, `outbox_depth`, `outbox_dropped`, `mqtt_reconnects`, `uptime_ms`, `ts`; mais `fw_version`, `boot_id`, `reset_reason`, `online_changed_at`, `last_seen_at` | Tela Diagnóstico |
+
+`fault_code` conhecidos: `zone_fault` (falha de zona, sinal `F_Z` da central). Código desconhecido
+deve ser mostrado como veio.
+
 ## Histórico e estatísticas (FT-005)
 
 `GET /api/stats?device_id=central-01&zone=&start=&end=&include_test=false` → `StatsOut`
@@ -200,6 +216,8 @@ SQL de cada número está em [`docs/architecture/STATISTICS.md`](../../docs/arch
 | `auth/error.invalid_credentials.json` | 401 no login |
 | `auth/error.too_many_attempts.json` | 429: muitas tentativas |
 | `auth/audit.list.json` | Auditoria (visão do admin) |
+| `device.maintenance.json` | Armada em modo degradado: Z2 em falha, Z3 isolada, Z4 em `AL_DEG` com incidente aberto, `diag` com fila e reconexões, último reset por watchdog |
+| `events.faults.json` | Falha ativada na Z2, falha encerrada na Z1, isolamento e alarme degradado |
 | `stats/stats.week.json` | 7 dias, intervalos por dia, com testes, disparos em 3 zonas, falha na zona 3 |
 | `stats/stats.zone.json` | Mesmo período filtrado pela zona 1 |
 | `stats/stats.only_test.json` | 24 h por hora, sem testes: nenhum disparo e 4 de teste ocultos |
