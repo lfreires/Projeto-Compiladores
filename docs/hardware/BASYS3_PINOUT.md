@@ -43,7 +43,8 @@ borda:
    fileira de baixo:  7    8    9   10   GND  3V3      (pinos 7..10, 11 = GND, 12 = 3,3 V)
 ```
 
-O pino 1 é marcado na serigrafia ("JA1", "JB1"...). Os pinos 3V3 de um Pmod aguentam pouca
+O pino 1 é marcado na serigrafia ("JA1", "JB1"...). Nos desenhos de montagem o número de cada pino
+aparece à esquerda do furo; o GND e o 3,3 V usados são os da fileira de baixo (pinos 11 e 12). Os pinos 3V3 de um Pmod aguentam pouca
 corrente: alimente o HC-SR04 e o PIR por fonte externa de 5 V (com GND comum), não pelo Pmod.
 
 ## 3. Sensores
@@ -65,6 +66,14 @@ corrente: alimente o HC-SR04 e o PIR por fonte externa de 5 V (com GND comum), n
 | 4 | Falha externa | `z4_falha` | XA7 | K3 | 1 | — | Opcional |
 
 O JXADC é usado como GPIO digital comum (`XA1`..`XA4` na fileira de cima, `XA7`..`XA10` na de baixo).
+
+### Montagem na protoboard
+
+Os desenhos de montagem abaixo são gerados a partir do XDC por [`tools/hardware_diagrams.py`](../../tools/hardware_diagrams.py) (o CI confere que estão em dia).
+
+![Zonas 1 e 2 no Pmod JA](img/zonas_1_2.svg)
+
+![Zonas 3 e 4 no Pmod JXADC](img/zonas_3_4.svg)
 
 Divisor do ECHO (zona 2):
 
@@ -116,6 +125,10 @@ flowchart LR
 Os dois lados trabalham em 3,3 V: ligação direta, sem conversor. Não ligue o 3V3 do Pmod no 3V3 da
 ESP32; cada placa usa a própria alimentação (USB).
 
+Montagem na protoboard:
+
+![ESP32 ligada ao Pmod JB](img/esp32_basys3.svg)
+
 Reset da ESP32 pela FPGA (nunca ligue o pino da FPGA direto no EN):
 
 ```text
@@ -157,6 +170,10 @@ O pino da FPGA fornece poucos miliamperes em 3,3 V: use sempre um estágio de po
 ```
 
 Um módulo de relé de 3,3 V com optoacoplador também serve (ligue o IN no pino JC e o GND comum).
+
+Montagem na protoboard:
+
+![Atuadores no Pmod JC](img/atuadores.svg)
 
 ## 6. Controles da placa
 

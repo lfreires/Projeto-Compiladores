@@ -59,6 +59,8 @@ jobs:
         run: uv run pytest
       - name: Conferir vetores do protocolo da FPGA
         run: uv run ../tools/fpga_protocol.py --check
+      - name: Conferir desenhos de montagem da Basys 3
+        run: uv run ../tools/hardware_diagrams.py --check
 
   frontend:
     name: frontend
