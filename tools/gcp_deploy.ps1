@@ -20,7 +20,7 @@ $zona = Get-TfOutput "zone"
 $host_publico = Get-TfOutput "host"
 
 foreach ($f in @(".env", "generated\server.crt", "generated\server.key", "generated\passwd", "generated\ca.crt")) {
-    if (-not (Test-Path (Join-Path $gcp $f))) { throw "Falta infra\gcp\$f: rode uv run tools/gcp_setup.py" }
+    if (-not (Test-Path (Join-Path $gcp $f))) { throw "Falta infra\gcp\${f}: rode uv run tools/gcp_setup.py" }
 }
 if ((Get-Content (Join-Path $gcp ".env")) -notcontains "PUBLIC_HOST=$host_publico") {
     throw "infra\gcp\.env nao corresponde ao IP atual ($host_publico): rode uv run tools/gcp_setup.py"
@@ -60,10 +60,13 @@ $remoto = @(
     "set -e",
     "cd /opt/central",
     "sudo rm -rf backend site",
-    "sudo tar -xzf /tmp/central.tgz -C /opt/central --no-same-owner",
+    "sudo tar -xzf /tmp/central.tgz -C /opt/central --no-same-owner --no-same-permissions --no-overwrite-dir",
     "rm -f /tmp/central.tgz",
+    "sudo chmod -R go-w /opt/central && sudo chmod 755 /opt/central",
     "sudo chmod 600 .env",
-    "sudo chmod 755 generated mosquitto && sudo chmod 644 generated/* mosquitto/*",
+    # Mosquitto roda como uid 1883: chave, senhas e ACL so para ele.
+    "sudo chown 1883:1883 generated/server.key generated/passwd mosquitto/acl",
+    "sudo chmod 600 generated/server.key generated/passwd mosquitto/acl",
     "sudo docker compose up -d --build --remove-orphans",
     "sudo docker image prune -f >/dev/null",
     "sudo docker compose ps"

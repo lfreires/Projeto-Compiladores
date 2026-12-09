@@ -1,4 +1,4 @@
-# Projeto Newton — Sistema embarcado perimétrico
+# Projeto Embarcados — Sistema embarcado perimétrico
 [![CI](https://github.com/lfreires/Projeto-Compiladores/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lfreires/Projeto-Compiladores/actions/workflows/ci.yml)
 
 Projeto final de Sistemas Embarcados (Universidade Presbiteriana Mackenzie): central residencial

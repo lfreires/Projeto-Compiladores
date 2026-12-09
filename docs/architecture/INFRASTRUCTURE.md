@@ -37,4 +37,4 @@ Por que assim (D-009, D-035):
   (paga-se só o IP externo, ≈ US$ 3,65/mês). A opção gerenciada (Cloud Run + Cloud SQL) custaria
   bem mais e exigiria o backend sempre ativo para consumir o MQTT.
 - Rede própria (`central-vpc`), sem as regras padrão da rede `default`; SSH só pelo IAP.
-- Orçamento de US$ 10/mês com alertas. **Alertas avisam, não interrompem cobranças.**
+- Orçamento de R$ 60/mês (≈ US$ 10) com alertas. **Alertas avisam, não interrompem cobranças.**

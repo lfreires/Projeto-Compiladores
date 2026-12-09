@@ -1,9 +1,13 @@
 # Copie para terraform.tfvars (fora do Git) e preencha.
-project_id      = "projeto-newton-xxxx"
+project_id      = "projeto-embarcados-xxxx"
 billing_account = "XXXXXX-XXXXXX-XXXXXX"
+
+# Orçamento na moeda da conta de faturamento (veja com:
+#   gcloud billing accounts describe <id> --format="value(currencyCode)")
+# Conta em reais: R$ 60 equivale aos US$ 10 da D-035.
+budget_amount   = 60
+budget_currency = "BRL"
 
 # Opcionais (padrões da D-035)
 # region          = "us-east1"
 # zone            = "us-east1-b"
-# budget_amount   = 10
-# budget_currency = "USD"

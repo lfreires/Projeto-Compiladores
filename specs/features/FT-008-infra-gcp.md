@@ -36,7 +36,7 @@ flowchart LR
 | Broker | Mosquitto na porta 8883 com a CA própria do projeto (mesmo esquema do ambiente local) |
 | SSH | Só pelo IAP (`35.235.240.0/20`); porta 22 fechada para a internet |
 | E-mail | Mailpit dentro da VM (só `127.0.0.1`, acesso por túnel); e-mail real fica para a FT-006 |
-| Orçamento | US$ 10/mês com alertas em 50%, 90% e 100% (alertas não bloqueiam cobranças) |
+| Orçamento | R$ 60/mês (a conta de faturamento é em reais; ≈ US$ 10) com alertas em 50%, 90% e 100% (alertas não bloqueiam cobranças) |
 | IaC | Terraform em `infra/gcp/terraform`; estado e variáveis locais fora do Git |
 | Segredos | Gerados por `tools/gcp_setup.py` em `infra/gcp/.env` e `infra/gcp/generated/` (fora do Git) e copiados para a VM pelo túnel IAP |
 
@@ -61,7 +61,7 @@ de saída gratuito. Fontes: <https://docs.cloud.google.com/free/docs/free-cloud-
 - [ ] CA-2 Painel abre em `https://<host>.sslip.io` com certificado válido; login e SSE funcionam.
 - [ ] CA-3 A ESP32 com `secrets.h` da nuvem conecta ao broker na VM e o painel mostra o retrato da central.
 - [ ] CA-4 Portas abertas na VM: só 80, 443 e 8883 (verificado de fora); SSH só pelo IAP.
-- [ ] CA-5 Orçamento de US$ 10 com alertas em 50/90/100% criado na conta de faturamento.
+- [ ] CA-5 Orçamento de R$ 60 com alertas em 50/90/100% criado na conta de faturamento.
 - [ ] CA-6 Runbooks: implantação (`docs/operations/GCP.md`) e encerramento (`docs/operations/GCP_TEARDOWN.md`), com inventário de recursos e limites/cotas (RNF-14).
 - [ ] CA-7 Nenhum segredo, estado do Terraform ou `tfvars` no Git (gitleaks no CI).
 

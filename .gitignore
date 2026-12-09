@@ -16,6 +16,8 @@ infra/gcp/generated/
 *.tfvars
 !*.tfvars.example
 crash.log
+*.tfplan
+plan.out
 firmware/esp32/include/secrets.h
 
 # --- Python ---

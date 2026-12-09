@@ -17,7 +17,7 @@ projetos e de usar a conta de faturamento.
 gcloud auth login
 gcloud auth application-default login          # credencial que o Terraform usa
 gcloud billing accounts list                   # anote o ID da conta (XXXXXX-XXXXXX-XXXXXX)
-gcloud projects create <id-do-projeto> --name "Projeto Newton"                  # (cria recurso)
+gcloud projects create <id-do-projeto> --name "Projeto Embarcados"                  # (cria recurso)
 gcloud billing projects link <id-do-projeto> --billing-account <id-da-conta>    # (cria recurso)
 gcloud auth application-default set-quota-project <id-do-projeto>
 ```
@@ -26,7 +26,7 @@ gcloud auth application-default set-quota-project <id-do-projeto>
 
 ```powershell
 cd infra\gcp\terraform
-Copy-Item terraform.tfvars.example terraform.tfvars    # preencha project_id e billing_account
+Copy-Item terraform.tfvars.example terraform.tfvars    # preencha project_id, billing_account e a moeda do orçamento
 terraform init
 terraform plan                                         # confira: só VM, IP, rede, firewall, APIs e orçamento
 terraform apply                                        # (cria recurso)
@@ -85,7 +85,7 @@ simulador testa a nuvem: `uv run tools/simulate_device.py --nuvem`.
 | Rede / sub-rede | `central-vpc` / `central-us-east1` (`10.10.0.0/24`) | Sem as regras padrão da rede `default` |
 | Firewall | `central-allow-web-mqtt` (80, 443, 8883), `central-allow-iap-ssh` (22 só do IAP) | |
 | Conta de serviço | `central-vm` | Só escrita de logs e métricas |
-| Orçamento | `Central perimetral - <id>` | US$ 10/mês; alertas em 50/90/100% |
+| Orçamento | `Central perimetral - <id>` | R$ 60/mês (moeda da conta de faturamento); alertas em 50/90/100% |
 | APIs | Compute, IAP, Billing Budgets, Cloud Resource Manager | |
 
 ## 8. Limites e cotas (RNF-14)

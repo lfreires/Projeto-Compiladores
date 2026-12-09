@@ -40,7 +40,8 @@ quando o Spec Definition Package completo for montado.
 | D-032 | O ultrassom da zona 2 detecta objetos a menos de ~5 cm (antes 15 cm): a parede da bancada fica a ~7 cm do sensor | Aprovada |
 | D-033 | Zona 3: vibração (SW-420) e IR são lidos como ativos em 0, com pull-up. Nos módulos da bancada, o LED de sinal (DO-LED) acende junto com o de energia quando o sensor detecta; esse é o estado ativo | Aprovada |
 | D-034 | Reed da zona 2 é normalmente aberto: com a porta fechada o ímã fecha o contato e o pino lê 1. Lido como ativo em 0 com pull-down; fio solto = porta aberta (alarma) | Aprovada |
-| D-035 | GCP: VM única e2-micro em `us-east1` com o docker compose, num projeto dedicado; painel em HTTPS pelo Caddy com `<ip>.sslip.io` e Let's Encrypt; broker na 8883 com a CA própria; SSH só via IAP; orçamento de US$ 10/mês com alertas (resolve P-03) | Aprovada |
+| D-035 | GCP: VM única e2-micro em `us-east1` com o docker compose, num projeto dedicado; painel em HTTPS pelo Caddy com `<ip>.sslip.io` e Let's Encrypt; broker na 8883 com a CA própria; SSH só via IAP; orçamento de R$ 60/mês (conta de faturamento em reais, ≈ US$ 10) com alertas (resolve P-03) | Aprovada |
+| D-036 | Nome do projeto: "Projeto Embarcados" (README, painel, documentação e nome de exibição na GCP). O ID do projeto na GCP (`projeto-newton-2612`), a pasta local e o nome do repositório no GitHub ficam como estão (resolve P-10) | Aprovada |
 
 ## Decisões pendentes
 
@@ -55,7 +56,7 @@ quando o Spec Definition Package completo for montado.
 | P-07 | ~~Gatilhos de eventos artificiais avançados (botões extras x console x combinações)~~ (resolvida em D-026) | FT-004 | — |
 | P-08 | ~~Criação do repositório no GitHub~~ (resolvida em D-018); quando torná-lo público | Entrega final | Público na entrega |
 | P-09 | Barreira óptica: FC-51 refletivo x emissor + receptor | Etapa 2 | — |
-| P-10 | Nome do projeto | README | "Projeto Newton" (provisório) |
+| P-10 | ~~Nome do projeto~~ (resolvida em D-036) | README | — |
 
 ---
 

@@ -38,7 +38,7 @@ export function AppShell() {
             >
               {menu ? <X aria-hidden="true" size={20} /> : <Menu aria-hidden="true" size={20} />}
             </button>
-            <span className="text-sm font-medium lg:hidden">Newton</span>
+            <span className="text-sm font-medium lg:hidden">Projeto Embarcados</span>
             <span className="hidden text-sm text-muted-foreground lg:inline">
               Visão da operação
             </span>
@@ -56,7 +56,7 @@ export function AppShell() {
         <ConnectionStatus live={live} />
         <Outlet />
         <footer className="flex flex-wrap justify-between gap-2 border-t pt-5 text-xs text-muted-foreground">
-          <span>Newton · Sistema perimétrico</span>
+          <span>Projeto Embarcados · Sistema perimétrico</span>
           <span>Horários no fuso deste navegador</span>
         </footer>
       </main>

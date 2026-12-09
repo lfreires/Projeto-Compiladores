@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/projeto-newton/contracts/mqtt-v1.schema.json",
+  "$id": "https://github.com/projeto-embarcados/contracts/mqtt-v1.schema.json",
   "title": "Contrato MQTT v1 — sistema perimetrico",
   "description": "Definicoes de todas as mensagens MQTT v1. Use '#/$defs/<mensagem>' para validar.",
   "$defs": {

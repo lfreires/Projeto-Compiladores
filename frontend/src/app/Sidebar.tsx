@@ -14,7 +14,7 @@ export function Sidebar() {
           <Shield aria-hidden="true" size={23} />
         </span>
         <div>
-          <span className="text-lg font-semibold tracking-tight">Newton</span>
+          <span className="text-lg font-semibold tracking-tight">Projeto Embarcados</span>
           <p className="text-xs text-muted-foreground">Monitoramento perimétrico</p>
         </div>
       </div>

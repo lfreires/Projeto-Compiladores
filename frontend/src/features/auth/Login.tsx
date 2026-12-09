@@ -63,7 +63,7 @@ export function Login() {
             <Shield aria-hidden="true" />
           </span>
           <div>
-            <p className="text-xl font-semibold tracking-tight">Newton</p>
+            <p className="text-xl font-semibold tracking-tight">Projeto Embarcados</p>
             <p className="text-sm text-muted-foreground">Monitoramento perimétrico</p>
           </div>
         </div>
@@ -121,7 +121,9 @@ export function Login() {
           </form>
         </section>
       </div>
-      <p className="text-center text-xs text-muted-foreground">Newton · Sistema perimétrico</p>
+      <p className="text-center text-xs text-muted-foreground">
+        Projeto Embarcados · Sistema perimétrico
+      </p>
     </main>
   )
 }
