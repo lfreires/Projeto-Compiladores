@@ -5,6 +5,7 @@ locals {
   apis = [
     "compute.googleapis.com",
     "iap.googleapis.com",
+    "iam.googleapis.com",
     "billingbudgets.googleapis.com",
     "cloudresourcemanager.googleapis.com",
   ]
