@@ -57,12 +57,12 @@ de saída gratuito. Fontes: <https://docs.cloud.google.com/free/docs/free-cloud-
 | Mudança de infraestrutura | Nada é criado, habilitado, implantado ou apagado na GCP sem autorização explícita do usuário |
 
 ## Critérios de aceitação
-- [ ] CA-1 `terraform validate` e `terraform fmt -check` passam; o plano cria só VM, IP, regras de firewall, APIs e orçamento.
+- [x] CA-1 `terraform validate` e `terraform fmt -check` passam; o plano cria só VM, IP, regras de firewall, APIs e orçamento.
 - [ ] CA-2 Painel abre em `https://<host>.sslip.io` com certificado válido; login e SSE funcionam.
 - [ ] CA-3 A ESP32 com `secrets.h` da nuvem conecta ao broker na VM e o painel mostra o retrato da central.
-- [ ] CA-4 Portas abertas na VM: só 80, 443 e 8883 (verificado de fora); SSH só pelo IAP.
-- [ ] CA-5 Orçamento de R$ 60 com alertas em 50/90/100% criado na conta de faturamento.
-- [ ] CA-6 Runbooks: implantação (`docs/operations/GCP.md`) e encerramento (`docs/operations/GCP_TEARDOWN.md`), com inventário de recursos e limites/cotas (RNF-14).
+- [x] CA-4 Portas abertas na VM: só 80, 443 e 8883 (verificado de fora); SSH só pelo IAP.
+- [x] CA-5 Orçamento de R$ 60 com alertas em 50/90/100% criado na conta de faturamento.
+- [x] CA-6 Runbooks: implantação (`docs/operations/GCP.md`) e encerramento (`docs/operations/GCP_TEARDOWN.md`), com inventário de recursos e limites/cotas (RNF-14).
 - [ ] CA-7 Nenhum segredo, estado do Terraform ou `tfvars` no Git (gitleaks no CI).
 
 ## Frentes de trabalho
@@ -76,3 +76,5 @@ de saída gratuito. Fontes: <https://docs.cloud.google.com/free/docs/free-cloud-
 |---|---|---|---|
 | 2026-12-08 | WS-E | `terraform fmt -check` e `terraform validate` (local e no contêiner `hashicorp/terraform:1.14.4` do CI) | Configuração válida; lock com provedores para Linux, Windows e macOS |
 | 2026-12-08 | WS-E | Pacote da nuvem rodando no Docker do PC (mesmos arquivos do deploy, `PUBLIC_HOST=localhost`, portas remapeadas) | Painel 200 e API pelo Caddy com HTTPS, HSTS e `X-Frame-Options`; HTTP → HTTPS (308); backend com `mqtt_connected: true` no broker da CA da nuvem; `simulate_device.py --nuvem` publicou e o backend abriu e fechou o incidente; login com cookie `Secure` + `HttpOnly`; SSE entregou eventos ao vivo através do Caddy; memória total ~135 MB |
+| 2026-12-09 | WS-E | Projeto `projeto-newton-2612` (exibido como "Projeto Embarcados") criado e ligado à conta de faturamento; `terraform apply` | CA-1/CA-5: 14 recursos (APIs, VPC, sub-rede, IP 35.229.68.154, 2 regras de firewall, conta de serviço + 2 papéis, VM e2-micro, orçamento). Ajustes no caminho: API de IAM faltando (corrigida em `main.tf`) e orçamento na moeda da conta (R$ 60, alertas 50/90/100%) |
+| 2026-12-09 | WS-E | `uv run tools/gcp_setup.py` + `.\tools\gcp_deploy.ps1`; verificação de fora | CA-2 (parcial): `https://35-229-68-154.sslip.io` com certificado Let's Encrypt válido, HSTS e HTTP → HTTPS (308); `/api/health` com `mqtt_connected: true`. CA-4: de fora, só 80, 443 e 8883 aceitam conexão (22, 5432, 8000, 8025 e 1025 fechadas); SSH funciona só pelo IAP. `simulate_device.py --nuvem` publicou pela internet com TLS e os eventos foram gravados no banco da VM. Memória da VM: ~640 MB usados + 97 MB de swap. Corrigidos no deploy: permissões (pasta 755, chave/passwd/ACL só do Mosquitto) e recriação dos contêineres |

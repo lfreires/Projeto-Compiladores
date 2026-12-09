@@ -49,10 +49,10 @@ segundos enquanto o Caddy obtém o certificado. Para atualizar a aplicação, ba
 ## 4. Contas do painel
 
 ```powershell
-gcloud compute ssh central --zone us-east1-b --project <id-do-projeto> --tunnel-through-iap -- -t "cd /opt/central && sudo docker compose exec backend python -m app.cli create-user ana --role admin --name Ana"
+gcloud compute ssh central --zone us-east1-b --project <id-do-projeto> --tunnel-through-iap --ssh-flag=-t --command "cd /opt/central && sudo docker compose exec backend python -m app.cli create-user ana --role admin --name Ana"
 ```
 
-A senha é pedida no terminal. Os outros comandos do `app.cli` (ver [LOCAL_ENVIRONMENT.md](LOCAL_ENVIRONMENT.md)) funcionam igual.
+A senha é pedida no terminal. No PowerShell use `--ssh-flag` (o `--` é engolido pelo shell). No primeiro acesso, o PuTTY do gcloud pede para guardar a chave da VM: responda `y`. Os outros comandos do `app.cli` (ver [LOCAL_ENVIRONMENT.md](LOCAL_ENVIRONMENT.md)) funcionam igual.
 
 ## 5. ESP32 apontando para a nuvem
 
@@ -71,7 +71,7 @@ simulador testa a nuvem: `uv run tools/simulate_device.py --nuvem`.
 | Entrar na VM | `gcloud compute ssh central --zone us-east1-b --project <id> --tunnel-through-iap` |
 | Estado dos serviços | `... --command "cd /opt/central && sudo docker compose ps"` |
 | Logs do backend | `... --command "cd /opt/central && sudo docker compose logs --tail 100 backend"` |
-| Caixa de e-mails (Mailpit) | `... -- -L 18025:localhost:8025` e abrir http://localhost:18025 |
+| Caixa de e-mails (Mailpit) | `... --ssh-flag="-L 18025:localhost:8025"` e abrir http://localhost:18025 |
 | Backup do banco | `... --command "cd /opt/central && sudo docker compose exec -T postgres pg_dump -U perimeter perimeter" > backup.sql` |
 | Saúde da API | `curl https://<host>/api/health` |
 
