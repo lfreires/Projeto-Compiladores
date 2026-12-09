@@ -49,10 +49,15 @@ segundos enquanto o Caddy obtém o certificado. Para atualizar a aplicação, ba
 ## 4. Contas do painel
 
 ```powershell
-gcloud compute ssh central --zone us-east1-b --project <id-do-projeto> --tunnel-through-iap --ssh-flag=-t --command "cd /opt/central && sudo docker compose exec backend python -m app.cli create-user ana --role admin --name Ana"
+.\tools\gcp_create_user.ps1 ana -Papel admin -Nome "Ana"
 ```
 
-A senha é pedida no terminal. No PowerShell use `--ssh-flag` (o `--` é engolido pelo shell). No primeiro acesso, o PuTTY do gcloud pede para guardar a chave da VM: responda `y`. Os outros comandos do `app.cli` (ver [LOCAL_ENVIRONMENT.md](LOCAL_ENVIRONMENT.md)) funcionam igual.
+A senha é pedida no PowerShell, sem eco, e vai para a VM num arquivo temporário copiado pelo
+túnel do IAP, apagado nas duas pontas. Não use `gcloud compute ssh ... --ssh-flag=-t` com a senha
+digitada no terminal remoto: no Windows o gcloud usa o PuTTY, que pode prender o teclado na pergunta
+de confiança da chave da VM. Os outros comandos do `app.cli` (`set-password`, `disable-user`,
+`list-users`; ver [LOCAL_ENVIRONMENT.md](LOCAL_ENVIRONMENT.md)) rodam com
+`gcloud compute ssh ... --command "cd /opt/central && sudo docker compose exec -T backend python -m app.cli <comando>"`.
 
 ## 5. ESP32 apontando para a nuvem
 
