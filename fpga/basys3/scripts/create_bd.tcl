@@ -53,8 +53,8 @@ foreach p {z2_trig esp_tx esp_deg esp_rst sirene estrobo nevoa} { port O $p }
 block painel  painel_local
 block hcsr    hcsr04
 block cond_z1 cond_zona {CONFIG.B_ACTIVE_LOW true}
-block cond_z2 cond_zona
-block cond_z3 cond_zona {CONFIG.DEBOUNCE_MS 1 CONFIG.A_HOLD_MS 150}
+block cond_z2 cond_zona {CONFIG.A_ACTIVE_LOW true}
+block cond_z3 cond_zona {CONFIG.DEBOUNCE_MS 1 CONFIG.A_HOLD_MS 150 CONFIG.A_ACTIVE_LOW true CONFIG.B_ACTIVE_LOW true}
 block cond_z4 cond_zona {CONFIG.DEBOUNCE_MS 1 CONFIG.A_HOLD_MS 150}
 foreach z {1 2 3 4} { block zona_$z mef_zona }
 block central mef_central

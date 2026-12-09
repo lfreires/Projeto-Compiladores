@@ -36,8 +36,10 @@ quando o Spec Definition Package completo for montado.
 | D-028 | Projeto da Basys 3 no repositório: Block Design oficial gerado por script Tcl (módulos VHDL como blocos), top em VHDL com as mesmas ligações para a simulação com GHDL no CI (FT-011) | Aprovada |
 | D-029 | Zona 3 passa a ser vibração (SW-420) + infravermelho reflexivo (FC-51/TCRT5000, saída ativa em 0), no lugar do sensor de força | Aprovada |
 | D-030 | Atuadores por tipo de alarme: alarme degradado (um sensor só ou com falha) liga só o estrobo; alarme confirmado pelos dois sensores liga sirene, estrobo e névoa. Sirene e estrobo ficam até o desarme manual; a névoa liga por 15 s | Aprovada |
-| D-031 | O IR reflexivo da zona 3 é lido como ativo em 1 (pull-down), conforme o módulo medido na bancada; complementa a D-029 | Aprovada |
+| D-031 | O IR reflexivo da zona 3 é lido como ativo em 1 (pull-down), conforme o módulo medido na bancada; complementa a D-029 | Substituída pela D-033 |
 | D-032 | O ultrassom da zona 2 detecta objetos a menos de ~5 cm (antes 15 cm): a parede da bancada fica a ~7 cm do sensor | Aprovada |
+| D-033 | Zona 3: vibração (SW-420) e IR são lidos como ativos em 0, com pull-up. Nos módulos da bancada, o LED de sinal (DO-LED) acende junto com o de energia quando o sensor detecta; esse é o estado ativo | Aprovada |
+| D-034 | Reed da zona 2 é normalmente aberto: com a porta fechada o ímã fecha o contato e o pino lê 1. Lido como ativo em 0 com pull-down; fio solto = porta aberta (alarma) | Aprovada |
 
 ## Decisões pendentes
 

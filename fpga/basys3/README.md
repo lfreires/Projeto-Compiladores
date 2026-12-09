@@ -82,10 +82,11 @@ projeto e o Block Design, para abrir na interface do Vivado) e `vhdl` (usa o top
   barramento. No Block Design restam só os módulos do projeto, o IP Concat (barramentos das 4
   zonas) e uma constante.
 - O "motivo" por zona saiu: nada mais o consumia (o contrato leva estado, flags e sensores).
-- Zona 3: o sensor de força (FSR402) foi trocado pelo IR reflexivo, lido como ativo em 1 com
-  pull-down (módulo medido na bancada, D-031).
-- Entradas ativas em 0 (óptico da zona 1) têm pull-up e as ativas em 1 têm pull-down: fio solto lê
-  "repouso", não "detectando".
+- Zona 3: o sensor de força (FSR402) foi trocado pelo IR reflexivo. Vibração e IR são lidos como
+  ativos em 0: o LED de sinal do módulo aceso = detectando (D-033).
+- Entradas ativas em 0 (óptico, vibração, IR) têm pull-up e as ativas em 1 têm pull-down: fio solto
+  lê "repouso", não "detectando". Exceção: o reed NA da zona 2 é ativo em 0 com pull-down, então
+  fio solto = porta aberta (D-034).
 - Atuadores por tipo de alarme (D-030): alarme degradado liga só o estrobo; alarme confirmado
   liga também a sirene e a névoa (15 s). Sirene e estrobo ficam até o desarme.
 - Ultrassom da zona 2: detecta objetos a menos de ~5 cm (D-032); o driver tem testbench próprio

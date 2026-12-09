@@ -79,11 +79,11 @@ begin
     u_c1 : entity work.cond_zona  -- PIR ativo alto; optico ativo baixo
         generic map (CLK_HZ, 5, false, 0, true, 0)
         port map (clk, rst, z1_pir, z1_opt, z1_falha, '0', tm1, a_q(0), b_q(0), f_q(0), teste(0));
-    u_c2 : entity work.cond_zona  -- reed: '1' = porta aberta; ultrassom ja tratado no hcsr04
-        generic map (CLK_HZ, 5, false, 0, false, 0)
+    u_c2 : entity work.cond_zona  -- reed NA: ima encostado = '1' (porta fechada), ativo baixo; ultrassom no hcsr04
+        generic map (CLK_HZ, 5, true, 0, false, 0)
         port map (clk, rst, z2_reed, hcsr_det, z2_falha, hcsr_fault, tm2, a_q(1), b_q(1), f_q(1), teste(1));
-    u_c3 : entity work.cond_zona  -- vibracao esticada 150 ms; IR reflexivo ativo alto (modulo da bancada)
-        generic map (CLK_HZ, 1, false, 150, false, 0)
+    u_c3 : entity work.cond_zona  -- vibracao (esticada 150 ms) e IR ativos baixo: LED do modulo aceso = ativo
+        generic map (CLK_HZ, 1, true, 150, true, 0)
         port map (clk, rst, z3_vib, z3_ir, z3_falha, '0', tm3, a_q(2), b_q(2), f_q(2), teste(2));
     u_c4 : entity work.cond_zona  -- som esticado 150 ms; toque capacitivo ativo alto
         generic map (CLK_HZ, 1, false, 150, false, 0)

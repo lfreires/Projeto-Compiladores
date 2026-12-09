@@ -6,7 +6,7 @@
 | Requisitos | RF-01 a RF-13 (lógica da central), RNF-01 (FPGA é a autoridade), RNF-09 (3,3 V) |
 | Contratos | [FPGA ↔ ESP32 v1](../../contracts/fpga/README.md) e [`test-vectors.json`](../../contracts/fpga/test-vectors.json) |
 | Depende de | FT-009 (protocolo e `fpga_source` na ESP32) |
-| Decisões | D-027 (UART + GPIOs), D-028 (Block Design gerado por script), D-029 (zona 3: vibração + IR), D-030 (atuadores por tipo de alarme), D-031 (IR da zona 3 ativo em 1), D-032 (ultrassom a 5 cm) |
+| Decisões | D-027 (UART + GPIOs), D-028 (Block Design gerado por script), D-029 (zona 3: vibração + IR), D-030 (atuadores por tipo de alarme), D-032 (ultrassom a 5 cm), D-033 (zona 3 ativa em 0), D-034 (reed NA) |
 
 ## Objetivo
 Trazer para o repositório o projeto VHDL da Basys 3, limpo e falando o protocolo da ESP32, com
@@ -52,4 +52,5 @@ simulação automática, Block Design reproduzível por script e guia de ligaç�
 | 2026-12-08 | WS-D | `.\tools\fpga_build.ps1 projeto` (Vivado 2018.2 em `D:\Xilinx`) | Block Design `central_perimetral` criado e validado: 0 erros, 0 avisos críticos; 8 avisos de metadado (`ASSOCIATED_BUSIF` no `clk` dos blocos) |
 | 2026-12-08 | WS-D | `.\tools\fpga_build.ps1` (Block Design → síntese → implementação → bitstream) | CA-7: `central_perimetral.bit` gerado; timing atendido (WNS +1,696 ns, WHS +0,049 ns, 0 falhas); 968 LUTs (4,65%), 1.085 registradores (2,61%), 66 pinos |
 | 2026-12-08 | Integração | Merge no `main` de FT-004 (WS-A, WS-B, WS-C), FT-009 e FT-011; checks repetidos no `main` | Conflitos só em specs/decisões (linhas acrescentadas). Backend 186 testes; painel 212 testes, lint e build; firmware 65 testes nativos, debug/release e cppcheck; FPGA 5 testbenches e síntese GHDL; vetores em dia |
+| 2026-12-08 | WS-D | Polaridades da bancada (D-033, D-034): `.	oolspga_sim.ps1` e `.	oolspga_build.ps1` | 6 testbenches passando, com caso novo no sistema (reed aberto e IR ativo tiram a zona de pronta); bitstream com timing atendido (WNS +2,014 ns, WHS +0,125 ns), 981 LUTs (4,72%), 0 avisos críticos |
 | 2026-12-08 | WS-D | Ajustes da bancada (D-030, D-031, D-032): `.	oolspga_sim.ps1` e `.	oolspga_build.ps1` | 6 testbenches passando, com o novo `tb_hcsr04` (parede a 7 cm não detecta, 4 cm detecta, sem eco = falha) e casos novos da central (degradado só com estrobo, confirmação liga sirene e névoa por 15 s); bitstream com timing atendido (WNS +2,038 ns, WHS +0,122 ns), 974 LUTs (4,68%), 1.086 registradores, 0 avisos críticos |

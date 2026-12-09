@@ -389,7 +389,7 @@ def zones_1_2(pins: dict, assembly: bool = False) -> Fig:
             "~3,3 V ao JA7. Nunca ligue o ECHO direto na Basys 3.",
             "Fonte 5 V externa: o GND dela vai no GND comum.",
             "Falhas externas (JA3, JA8) são opcionais: soltas = 0.",
-            "Reed: com a porta fechada o JA4 deve ler 0.",
+            "Reed NA: porta fechada (ímã) = JA4 em 1.",
         ],
     )
     return fig
@@ -416,13 +416,13 @@ def zones_3_4(pins: dict, assembly: bool = False) -> Fig:
     )
     breadboard(fig, {"gnd": "GND", "3v3": "+3,3 V"})
     fig.next_x = 540
-    module(fig, "vib", 130, "SW-420", "vibração", ["VCC", "GND", "DO"], gap=24)
+    module(fig, "vib", 130, "SW-420", "vibração · ativo em 0", ["VCC", "GND", "DO"], gap=24)
     module(
         fig,
         "ir",
         140,
         "IR reflexivo",
-        "ativo em 1",
+        "ativo em 0",
         ["VCC", "GND", "OUT"],
         "#2e7d32",
         gap=24,

@@ -66,21 +66,22 @@ set_property -dict {PACKAGE_PIN W4 IOSTANDARD LVCMOS33} [get_ports {an[3]}]
 
 ## Pmod JA - zonas 1 e 2
 ## Entrada sem sensor ligado le "repouso": pull-down nos ativos em '1', pull-up nos ativos em '0'.
+## Excecao: o reed (NA, ativo em '0') fica com pull-down, entao fio solto = porta aberta (alarma).
 set_property -dict {PACKAGE_PIN J1 IOSTANDARD LVCMOS33 PULLDOWN true} [get_ports z1_pir]   ;# JA1
 set_property -dict {PACKAGE_PIN L2 IOSTANDARD LVCMOS33 PULLUP   true} [get_ports z1_opt]   ;# JA2 ativo baixo
 set_property -dict {PACKAGE_PIN J2 IOSTANDARD LVCMOS33 PULLDOWN true} [get_ports z1_falha] ;# JA3
-set_property -dict {PACKAGE_PIN G2 IOSTANDARD LVCMOS33 PULLDOWN true} [get_ports z2_reed]  ;# JA4
+set_property -dict {PACKAGE_PIN G2 IOSTANDARD LVCMOS33 PULLDOWN true} [get_ports z2_reed]  ;# JA4 reed NA: ima encostado = 1; fio solto = porta aberta
 set_property -dict {PACKAGE_PIN H1 IOSTANDARD LVCMOS33 PULLDOWN true} [get_ports z2_echo]  ;# JA7 (divisor 5 V -> 3,3 V)
 set_property -dict {PACKAGE_PIN K2 IOSTANDARD LVCMOS33 PULLDOWN true} [get_ports z2_falha] ;# JA8
 set_property -dict {PACKAGE_PIN H2 IOSTANDARD LVCMOS33}               [get_ports z2_trig]  ;# JA9
 
 ## Pmod JXADC (usado como GPIO digital) - zonas 3 e 4
-set_property -dict {PACKAGE_PIN J3 IOSTANDARD LVCMOS33 PULLDOWN true} [get_ports z3_ir]    ;# XA1 ativo alto
+set_property -dict {PACKAGE_PIN J3 IOSTANDARD LVCMOS33 PULLUP   true} [get_ports z3_ir]    ;# XA1 ativo baixo
 set_property -dict {PACKAGE_PIN L3 IOSTANDARD LVCMOS33 PULLDOWN true} [get_ports z3_falha] ;# XA2
 set_property -dict {PACKAGE_PIN M2 IOSTANDARD LVCMOS33 PULLDOWN true} [get_ports z4_mic]   ;# XA3
 set_property -dict {PACKAGE_PIN N2 IOSTANDARD LVCMOS33 PULLDOWN true} [get_ports z4_cap]   ;# XA4
 set_property -dict {PACKAGE_PIN K3 IOSTANDARD LVCMOS33 PULLDOWN true} [get_ports z4_falha] ;# XA7
-set_property -dict {PACKAGE_PIN M3 IOSTANDARD LVCMOS33 PULLDOWN true} [get_ports z3_vib]   ;# XA8
+set_property -dict {PACKAGE_PIN M3 IOSTANDARD LVCMOS33 PULLUP   true} [get_ports z3_vib]   ;# XA8 ativo baixo
 
 ## Pmod JB - ESP32 (contrato FPGA <-> ESP32 v1, D-027)
 set_property -dict {PACKAGE_PIN A14 IOSTANDARD LVCMOS33 PULLUP   true} [get_ports esp_rx]  ;# JB1 <- GPIO17 (TX2)

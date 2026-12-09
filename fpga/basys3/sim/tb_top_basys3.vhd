@@ -21,10 +21,12 @@ architecture sim of tb_top_basys3 is
     signal seg : std_logic_vector(6 downto 0);
     signal an  : std_logic_vector(3 downto 0);
     signal dp  : std_logic;
-    signal z1_pir, z2_reed, z2_echo, z2_falha, z1_falha : std_logic := '0';
+    signal z1_pir, z2_echo, z2_falha, z1_falha : std_logic := '0';
+    signal z2_reed : std_logic := '1';                         -- reed NA com o ima: porta fechada
     signal z1_opt : std_logic := '1';                         -- optico ativo baixo: '1' = repouso
-    signal z3_ir  : std_logic := '0';                         -- IR reflexivo ativo alto
-    signal z3_vib, z3_falha, z4_mic, z4_cap, z4_falha : std_logic := '0';
+    signal z3_ir  : std_logic := '1';                         -- IR reflexivo ativo baixo
+    signal z3_vib : std_logic := '1';                         -- vibracao ativa baixo
+    signal z3_falha, z4_mic, z4_cap, z4_falha : std_logic := '0';
     signal z2_trig, esp_tx, esp_deg, esp_rst, sirene, estrobo, nevoa : std_logic;
     signal esp_rx : std_logic := '1';
     signal esp_hb : std_logic := '0';
@@ -107,6 +109,15 @@ begin
             report "STATE inicial deveria ser DESARMADA/MONITORA" severity failure;
         assert led(11 downto 8) = "1111" report "zonas nao ficaram prontas" severity failure;
         report "ok: desarmada, 4 zonas prontas";
+
+        z2_reed <= '0'; z3_ir <= '0';                       -- porta aberta; LED do IR aceso
+        wait for 10 ms;
+        assert led(9) = '0' and led(10) = '0'
+            report "reed aberto ou IR ativo deveria tirar a zona de pronta" severity failure;
+        z2_reed <= '1'; z3_ir <= '1';
+        wait for 10 ms;
+        assert led(11 downto 8) = "1111" report "zonas nao voltaram a ficar prontas" severity failure;
+        report "ok: polaridade do reed (zona 2) e do IR (zona 3)";
 
         press(btnL);
         wait for 5 ms;

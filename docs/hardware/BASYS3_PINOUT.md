@@ -59,12 +59,12 @@ corrente: alimente o HC-SR04 e o PIR por fonte externa de 5 V (com GND comum), n
 | 1 | PIR HC-SR501 (A) | `z1_pir` | JA1 | J1 | 1 | 5 V externo | Saída já é 3,3 V |
 | 1 | Óptico FC-51/TCRT5000 (B) | `z1_opt` | JA2 | L2 | **0** | 3,3 V | Pull-up interno: fio solto = repouso |
 | 1 | Falha externa | `z1_falha` | JA3 | J2 | 1 | — | Opcional; solto = sem falha |
-| 2 | Reed switch (A) | `z2_reed` | JA4 | G2 | 1 = porta aberta | 3,3 V | Conferir na montagem: porta fechada deve ler 0 |
+| 2 | Reed switch NA (A) | `z2_reed` | JA4 | G2 | **0** = porta aberta | 3,3 V | Porta fechada: o ímã fecha o contato e o pino lê 1. Fio solto = porta aberta (D-034) |
 | 2 | HC-SR04 ECHO (B) | `z2_echo` | JA7 | H1 | objeto a menos de ~5 cm | 5 V externo | **Divisor 1 kΩ / 2 kΩ** (5 V → 3,3 V). Em repouso, nada a menos de ~7 cm na frente (D-032) |
 | 2 | HC-SR04 TRIG | `z2_trig` | JA9 | H2 | saída | — | 3,3 V é aceito como nível alto pelo HC-SR04 |
 | 2 | Falha externa | `z2_falha` | JA8 | K2 | 1 | — | O ultrassom também gera falha sozinho (sem eco) |
-| 3 | Vibração SW-420 (A) | `z3_vib` | XA8 | M3 | 1 | 3,3 V | Pulso curto esticado para 150 ms |
-| 3 | IR reflexivo (B) | `z3_ir` | XA1 | J3 | 1 | 3,3 V | Pull-down interno: fio solto = repouso. O módulo da bancada sai em 1 ao detectar (D-031) |
+| 3 | Vibração SW-420 (A) | `z3_vib` | XA8 | M3 | **0** | 3,3 V | DO-LED aceso = ativo; pull-up interno; pulso curto esticado para 150 ms (D-033) |
+| 3 | IR reflexivo (B) | `z3_ir` | XA1 | J3 | **0** | 3,3 V | LED de sinal aceso = ativo; pull-up interno: fio solto = repouso (D-033) |
 | 3 | Falha externa | `z3_falha` | XA2 | L3 | 1 | — | Opcional |
 | 4 | Microfone KY-038, saída D0 (A) | `z4_mic` | XA3 | M2 | 1 | 3,3 V | Ajuste o limiar no trimpot; pulso esticado 150 ms |
 | 4 | Toque TTP223 (B) | `z4_cap` | XA4 | N2 | 1 | 3,3 V | — |
