@@ -83,18 +83,21 @@ def _write_key(path: Path, key: ec.EllipticCurvePrivateKey) -> None:
                                        serialization.NoEncryption()))
 
 
-def ensure_certs(host_ip: str, force: bool) -> None:
-    GEN.mkdir(parents=True, exist_ok=True)
-    marker = GEN / "server.ip"
-    if not force and (GEN / "server.crt").exists() and marker.exists() \
-            and marker.read_text() == host_ip:
-        print(f"  certificados ok (IP {host_ip})")
+def ensure_certs(host_ip: str, force: bool, gen: Path = GEN, extra_dns: tuple[str, ...] = (),
+                 ca_common_name: str = "Perimeter Dev CA") -> None:
+    """CA + certificado do broker em `gen`. `extra_dns` entra no SAN (ex.: nome público)."""
+    gen.mkdir(parents=True, exist_ok=True)
+    marker = gen / "server.ip"
+    marker_text = " ".join((host_ip, *extra_dns))
+    if not force and (gen / "server.crt").exists() and marker.exists() \
+            and marker.read_text() == marker_text:
+        print(f"  certificados ok ({marker_text})")
         return
 
     now = dt.datetime.now(dt.UTC)
-    if force or not (GEN / "ca.crt").exists():
+    if force or not (gen / "ca.crt").exists():
         ca_key = ec.generate_private_key(ec.SECP256R1())
-        ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Perimeter Dev CA")])
+        ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, ca_common_name)])
         ca_cert = (
             x509.CertificateBuilder()
             .subject_name(ca_name).issuer_name(ca_name)
@@ -111,10 +114,10 @@ def ensure_certs(host_ip: str, force: bool) -> None:
                            critical=False)
             .sign(ca_key, hashes.SHA256())
         )
-        _write_key(GEN / "ca.key", ca_key)
-        (GEN / "ca.crt").write_bytes(ca_cert.public_bytes(serialization.Encoding.PEM))
-    ca_key = serialization.load_pem_private_key((GEN / "ca.key").read_bytes(), None)
-    ca_cert = x509.load_pem_x509_certificate((GEN / "ca.crt").read_bytes())
+        _write_key(gen / "ca.key", ca_key)
+        (gen / "ca.crt").write_bytes(ca_cert.public_bytes(serialization.Encoding.PEM))
+    ca_key = serialization.load_pem_private_key((gen / "ca.key").read_bytes(), None)
+    ca_cert = x509.load_pem_x509_certificate((gen / "ca.crt").read_bytes())
 
     # O mbedTLS 2.x do core Arduino compara o host como texto contra os nomes DNS do certificado,
     # por isso o IP também entra como DNSName, além de IPAddress.
@@ -122,6 +125,7 @@ def ensure_certs(host_ip: str, force: bool) -> None:
         x509.DNSName("localhost"), x509.DNSName("mosquitto"), x509.DNSName(host_ip),
         x509.IPAddress(ipaddress.ip_address("127.0.0.1")),
         x509.IPAddress(ipaddress.ip_address(host_ip)),
+        *(x509.DNSName(name) for name in extra_dns),
     ]
     server_key = ec.generate_private_key(ec.SECP256R1())
     server_cert = (
@@ -143,34 +147,35 @@ def ensure_certs(host_ip: str, force: bool) -> None:
                        critical=False)
         .sign(ca_key, hashes.SHA256())
     )
-    _write_key(GEN / "server.key", server_key)
-    (GEN / "server.crt").write_bytes(server_cert.public_bytes(serialization.Encoding.PEM))
-    marker.write_text(host_ip)
-    print(f"  certificados gerados (SAN: localhost, mosquitto, 127.0.0.1, {host_ip})")
+    _write_key(gen / "server.key", server_key)
+    (gen / "server.crt").write_bytes(server_cert.public_bytes(serialization.Encoding.PEM))
+    marker.write_text(marker_text)
+    print(f"  certificados gerados (SAN: localhost, mosquitto, 127.0.0.1, {marker_text})")
 
 
-def ensure_passwd(env: dict[str, str]) -> None:
+def ensure_passwd(env: dict[str, str], gen: Path = GEN) -> None:
     users = {"backend": env["MQTT_BACKEND_PASSWORD"]}
     users |= {d: env[f"MQTT_DEVICE_PASSWORD_{d.upper().replace('-', '_')}"] for d in DEVICES}
-    plain = GEN / "passwd"
+    plain = gen / "passwd"
     plain.write_text("".join(f"{u}:{p}\n" for u, p in users.items()))
     # Converte o arquivo para hashes PBKDF2 usando a própria ferramenta do Mosquitto.
     subprocess.run(
-        ["docker", "run", "--rm", "-v", f"{GEN}:/work", MOSQUITTO_IMAGE,
+        ["docker", "run", "--rm", "-v", f"{gen}:/work", MOSQUITTO_IMAGE,
          "mosquitto_passwd", "-U", "/work/passwd"],
         check=True, capture_output=True,
     )
     print(f"  passwd do Mosquitto gerado ({', '.join(users)})")
 
 
-def ensure_firmware_secrets(env: dict[str, str], host_ip: str) -> None:
-    ca_pem = (GEN / "ca.crt").read_text().strip()
+def ensure_firmware_secrets(env: dict[str, str], host_ip: str, gen: Path = GEN,
+                            generator: str = "tools/dev_setup.py") -> None:
+    ca_pem = (gen / "ca.crt").read_text().strip()
     existing = SECRETS_H.read_text() if SECRETS_H.exists() else ""
     ssid = os.environ.get("WIFI_SSID") or _extract(existing, "WIFI_SSID") or "SEU_WIFI"
     wifi_pass = (os.environ.get("WIFI_PASSWORD") or _extract(existing, "WIFI_PASSWORD")
                  or "SUA_SENHA")
     SECRETS_H.parent.mkdir(parents=True, exist_ok=True)
-    SECRETS_H.write_text(f"""// Gerado por tools/dev_setup.py — NÃO versionar (está no .gitignore).
+    SECRETS_H.write_text(f"""// Gerado por {generator} — NÃO versionar (está no .gitignore).
 // Edite apenas WIFI_SSID e WIFI_PASSWORD; o restante é regenerado pelo script.
 #pragma once
 

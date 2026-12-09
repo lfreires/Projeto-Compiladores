@@ -7,6 +7,15 @@
 *.crt
 *.p12
 infra/local/generated/
+infra/gcp/generated/
+
+# --- Terraform (estado e variaveis locais podem conter IDs e segredos) ---
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
 firmware/esp32/include/secrets.h
 
 # --- Python ---

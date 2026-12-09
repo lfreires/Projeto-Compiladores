@@ -15,22 +15,26 @@ Definido em [`infra/local/docker-compose.yml`](../../infra/local/docker-compose.
 Segredos e certificados são gerados por `tools/dev_setup.py` em `infra/local/.env` e
 `infra/local/generated/` (fora do Git).
 
-## 2. Alvo na GCP (FT-008 — decisão pendente P-03)
+## 2. GCP (FT-008, D-035)
 
-Restrições já conhecidas (D-009):
-- A GCP não oferece broker MQTT gerenciado (Cloud IoT Core foi descontinuado em 2023; Pub/Sub não é MQTT).
-  O broker precisa de TCP persistente → roda em **VM do Compute Engine**.
-- O mesmo `docker compose` pode ser levado a uma VM, o que mantém local e nuvem idênticos.
+Uma VM `e2-micro` em `us-east1` roda o mesmo conjunto do ambiente local em
+[`infra/gcp/compose`](../../infra/gcp/compose/docker-compose.yml), com o Caddy na frente do painel e
+da API. Infraestrutura em Terraform ([`infra/gcp/terraform`](../../infra/gcp/terraform/main.tf)).
+Operação: [GCP.md](../operations/GCP.md); encerramento: [GCP_TEARDOWN.md](../operations/GCP_TEARDOWN.md).
 
-Topologias candidatas (custos a confirmar na documentação oficial durante a FT-008):
+| Serviço | Porta pública | Observação |
+|---|---|---|
+| `caddy` | 80, 443 | Painel estático + `/api` na mesma origem; HTTPS automático para `<ip>.sslip.io` |
+| `mosquitto` | 8883 (TLS) | CA própria da nuvem (`tools/gcp_setup.py`), separada da local |
+| `backend` | — | Atrás do Caddy; `SESSION_COOKIE_SECURE=true` |
+| `postgres` | — | Volume na VM; backup manual por `pg_dump` |
+| `mailpit` | — | Só `127.0.0.1` da VM, por túnel SSH (e-mail real na FT-006) |
 
-| Opção | Componentes | Prós | Contras |
-|---|---|---|---|
-| A — VM única | Compute Engine com o compose (broker, backend, Postgres) + painel estático | Mais barata (VM pequena com faixa gratuita em algumas regiões dos EUA), idêntica ao local | Memória apertada; backup do banco manual |
-| B — Gerenciada | VM só do broker + Cloud Run (backend) + Cloud SQL | Mais "nuvem" para o portfólio | Custo mensal maior; backend no Cloud Run precisa ficar sempre ativo para consumir MQTT |
-
-Requisitos para qualquer opção:
-- Orçamento com alertas na conta de faturamento. **Alertas avisam, não interrompem cobranças.**
-- Inventário de recursos e procedimento de encerramento documentados (`docs/operations/`).
-- Infraestrutura como código (Terraform) com variáveis sensíveis fora do Git.
-- Nada é provisionado, habilitado ou implantado sem autorização explícita do usuário.
+Por que assim (D-009, D-035):
+- A GCP não oferece broker MQTT gerenciado (Cloud IoT Core foi descontinuado em 2023; Pub/Sub não é
+  MQTT). O broker precisa de TCP persistente, então roda numa VM do Compute Engine.
+- Uma VM só, com o mesmo `docker compose`, mantém local e nuvem idênticos e cabe na faixa gratuita
+  (paga-se só o IP externo, ≈ US$ 3,65/mês). A opção gerenciada (Cloud Run + Cloud SQL) custaria
+  bem mais e exigiria o backend sempre ativo para consumir o MQTT.
+- Rede própria (`central-vpc`), sem as regras padrão da rede `default`; SSH só pelo IAP.
+- Orçamento de US$ 10/mês com alertas. **Alertas avisam, não interrompem cobranças.**

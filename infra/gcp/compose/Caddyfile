@@ -1,0 +1,25 @@
+# Painel estático + API na mesma origem, com HTTPS automático (Let's Encrypt; ZeroSSL de reserva).
+{$SITE_HOST} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	handle /api/* {
+		# flush_interval -1: o SSE (/api/stream) sai na hora, sem buffer.
+		reverse_proxy backend:8000 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		root * /srv/site
+		try_files {path} /index.html
+		file_server
+	}
+}

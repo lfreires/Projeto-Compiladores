@@ -12,6 +12,7 @@ Cada execução equivale a um boot (novo `boot_id`).
 Uso:
   uv run tools/simulate_device.py                         # console interativo
   uv run tools/simulate_device.py --run "press 1; wait 1; press 2; disarm"
+  uv run tools/simulate_device.py --nuvem                 # broker da GCP (infra/gcp, FT-008)
 
 Comandos (mesmos nomes do console do firmware, FT-001):
   press <n>              zona n -> AL_NORMAL (equivale ao botão n)
@@ -370,14 +371,21 @@ def execute(gw: SimulatedGateway, line: str) -> bool:
 
 
 def main() -> int:
+    global ENV_FILE, CA_FILE
     parser = argparse.ArgumentParser(description="Simulador de gateway (contrato MQTT v1)")
-    parser.add_argument("--host", default="localhost")
+    parser.add_argument("--host", help="padrão: localhost (ou o nome público com --nuvem)")
     parser.add_argument("--port", type=int, default=8883)
+    parser.add_argument("--nuvem", action="store_true",
+                        help="usa senhas e CA da GCP (infra/gcp/.env e infra/gcp/generated)")
     parser.add_argument("--run", help='comandos separados por ";" (modo não interativo)')
     args = parser.parse_args()
 
-    password = read_env()["MQTT_DEVICE_PASSWORD_CENTRAL_SIM"]
-    gw = SimulatedGateway(args.host, args.port, password)
+    if args.nuvem:
+        ENV_FILE = ROOT / "infra" / "gcp" / ".env"
+        CA_FILE = ROOT / "infra" / "gcp" / "generated" / "ca.crt"
+    env = read_env()
+    host = args.host or (env["PUBLIC_HOST"] if args.nuvem else "localhost")
+    gw = SimulatedGateway(host, args.port, env["MQTT_DEVICE_PASSWORD_CENTRAL_SIM"])
     print(f"conectado como {DEVICE_ID} (boot_id={gw.boot_id})")
 
     if args.run:

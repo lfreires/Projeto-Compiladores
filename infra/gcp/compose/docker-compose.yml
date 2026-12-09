@@ -1,0 +1,85 @@
+# Central na VM da GCP (FT-008, D-035). Montado em /opt/central por tools/gcp_deploy.ps1.
+# Só o Caddy (80/443) e o Mosquitto (8883) ficam expostos; o resto fica na rede interna.
+name: central
+
+services:
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    depends_on: [backend]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_HOST: ${PUBLIC_HOST:?rode tools/gcp_setup.py}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./site:/srv/site:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0.20
+    restart: unless-stopped
+    ports:
+      - "8883:8883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/acl:/mosquitto/config/acl:ro
+      - ./generated:/etc/mosquitto-certs:ro
+      - mosquitto-data:/mosquitto/data
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: perimeter
+      POSTGRES_USER: perimeter
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?rode tools/gcp_setup.py}
+    # Ajustes para 1 GB de RAM.
+    command: postgres -c shared_buffers=64MB -c work_mem=2MB -c max_connections=30
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U perimeter -d perimeter"]
+      interval: 5s
+      retries: 30
+
+  # Caixa de e-mails de teste até a FT-006: só pelo túnel (127.0.0.1 da VM).
+  mailpit:
+    image: axllent/mailpit:v1.21
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgresql+asyncpg://perimeter:${POSTGRES_PASSWORD}@postgres:5432/perimeter
+      MQTT_HOST: mosquitto
+      MQTT_PORT: "8883"
+      MQTT_USERNAME: backend
+      MQTT_PASSWORD: ${MQTT_BACKEND_PASSWORD}
+      MQTT_CA_FILE: /run/certs/ca.crt
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO}
+      SESSION_COOKIE_SECURE: "true"
+    # Atrás do Caddy: confia no X-Forwarded-For (só o Caddy alcança o backend).
+    command: >-
+      sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000
+      --proxy-headers --forwarded-allow-ips='*'"
+    volumes:
+      - ./generated/ca.crt:/run/certs/ca.crt:ro
+
+volumes:
+  caddy-data:
+  caddy-config:
+  mosquitto-data:
+  postgres-data:

@@ -138,6 +138,22 @@ jobs:
         working-directory: fpga/basys3
         run: docker run --rm -v "$PWD:/w" -w /w ghdl/ghdl:5.0.1-mcode-ubuntu-24.04 sh sim/run.sh
 
+  infra:
+    name: infra
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Conferir o Terraform da GCP (formato e validação, sem credenciais)
+        working-directory: infra/gcp/terraform
+        run: |
+          tf() { docker run --rm -v "$PWD:/w" -w /w hashicorp/terraform:1.14.4 "$@"; }
+          tf fmt -check -recursive -diff
+          tf init -backend=false -input=false
+          tf validate
+
   secrets:
     name: secrets
     runs-on: ubuntu-24.04

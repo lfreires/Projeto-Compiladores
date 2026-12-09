@@ -1,0 +1,9 @@
+# Copie para terraform.tfvars (fora do Git) e preencha.
+project_id      = "projeto-newton-xxxx"
+billing_account = "XXXXXX-XXXXXX-XXXXXX"
+
+# Opcionais (padrões da D-035)
+# region          = "us-east1"
+# zone            = "us-east1-b"
+# budget_amount   = 10
+# budget_currency = "USD"
