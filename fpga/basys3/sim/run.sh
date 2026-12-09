@@ -14,7 +14,7 @@ rm -rf "$W"/*
 
 echo "== testbenches (VHDL-2008)"
 ghdl -a --std=08 --workdir="$W" $SRC sim/protocol_vectors_pkg.vhd sim/tb_*.vhd
-for tb in tb_mef_zona tb_mef_central tb_esp_supervisor tb_esp_link tb_top_basys3; do
+for tb in tb_hcsr04 tb_mef_zona tb_mef_central tb_esp_supervisor tb_esp_link tb_top_basys3; do
     echo "-- $tb"
     ghdl -e --std=08 --workdir="$W" "$tb"
     ghdl -r --std=08 --workdir="$W" "$tb" --assert-level=error | grep -E "ok:|passaram"

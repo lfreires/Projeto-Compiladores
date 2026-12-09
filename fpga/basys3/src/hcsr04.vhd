@@ -11,7 +11,7 @@ entity hcsr04 is
         CLK_HZ          : positive := 100_000_000;
         TRIG_US         : positive := 10;
         WAIT_ECHO_US    : positive := 5_000;   -- ECHO nao subiu: sensor ausente
-        DIST_LIMIT_US   : positive := 870;     -- ~15 cm (58 us por cm)
+        DIST_LIMIT_US   : positive := 290;     -- ~5 cm (58 us por cm); parede da bancada a ~7 cm
         ECHO_STUCK_US   : positive := 50_000;  -- ECHO alto demais: travado
         MEAS_PERIOD_US  : positive := 60_000;
         FAULT_LIMIT     : positive := 2

@@ -51,7 +51,7 @@ architecture rtl of top_basys3 is
     signal rst, tick_1s, arm_p, dis_p, ack_deg : std_logic;
     signal tm1, tm2, tm3, tm4         : std_logic_vector(2 downto 0);
     signal a_q, b_q, f_q, teste       : std_logic_vector(ZONES-1 downto 0);
-    signal al, deg, pronta            : std_logic_vector(ZONES-1 downto 0);
+    signal al, deg, pronta, conf      : std_logic_vector(ZONES-1 downto 0);
     signal estados                    : std_logic_vector(3*ZONES-1 downto 0);
     signal hcsr_det, hcsr_fault       : std_logic;
     signal central                    : std_logic_vector(1 downto 0);
@@ -82,8 +82,8 @@ begin
     u_c2 : entity work.cond_zona  -- reed: '1' = porta aberta; ultrassom ja tratado no hcsr04
         generic map (CLK_HZ, 5, false, 0, false, 0)
         port map (clk, rst, z2_reed, hcsr_det, z2_falha, hcsr_fault, tm2, a_q(1), b_q(1), f_q(1), teste(1));
-    u_c3 : entity work.cond_zona  -- vibracao esticada 150 ms; IR reflexivo ativo baixo
-        generic map (CLK_HZ, 1, false, 150, true, 0)
+    u_c3 : entity work.cond_zona  -- vibracao esticada 150 ms; IR reflexivo ativo alto (modulo da bancada)
+        generic map (CLK_HZ, 1, false, 150, false, 0)
         port map (clk, rst, z3_vib, z3_ir, z3_falha, '0', tm3, a_q(2), b_q(2), f_q(2), teste(2));
     u_c4 : entity work.cond_zona  -- som esticado 150 ms; toque capacitivo ativo alto
         generic map (CLK_HZ, 1, false, 150, false, 0)
@@ -92,11 +92,11 @@ begin
     gen_zona : for z in 0 to ZONES-1 generate
         u_z : entity work.mef_zona generic map (CLK_HZ => CLK_HZ)
             port map (clk, rst, en_z(z), armada, a_q(z), b_q(z), f_q(z), ack_deg,
-                      al(z), deg(z), pronta(z), estados(3*z+2 downto 3*z));
+                      al(z), deg(z), pronta(z), conf(z), estados(3*z+2 downto 3*z));
     end generate;
 
     u_central : entity work.mef_central
-        port map (clk, rst, tick_1s, al, deg, pronta, en_zonas, arm_p, dis_p,
+        port map (clk, rst, tick_1s, al, conf, deg, pronta, en_zonas, arm_p, dis_p,
                   cmd_valid, cmd_disarm, atraso, res_valid, res_ok, res_reason,
                   central, armada, seg_rest, zona_prio, recusa, sir, estrobo, nevoa);
 

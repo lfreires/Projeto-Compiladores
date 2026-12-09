@@ -75,7 +75,7 @@ set_property -dict {PACKAGE_PIN K2 IOSTANDARD LVCMOS33 PULLDOWN true} [get_ports
 set_property -dict {PACKAGE_PIN H2 IOSTANDARD LVCMOS33}               [get_ports z2_trig]  ;# JA9
 
 ## Pmod JXADC (usado como GPIO digital) - zonas 3 e 4
-set_property -dict {PACKAGE_PIN J3 IOSTANDARD LVCMOS33 PULLUP   true} [get_ports z3_ir]    ;# XA1 ativo baixo
+set_property -dict {PACKAGE_PIN J3 IOSTANDARD LVCMOS33 PULLDOWN true} [get_ports z3_ir]    ;# XA1 ativo alto
 set_property -dict {PACKAGE_PIN L3 IOSTANDARD LVCMOS33 PULLDOWN true} [get_ports z3_falha] ;# XA2
 set_property -dict {PACKAGE_PIN M2 IOSTANDARD LVCMOS33 PULLDOWN true} [get_ports z4_mic]   ;# XA3
 set_property -dict {PACKAGE_PIN N2 IOSTANDARD LVCMOS33 PULLDOWN true} [get_ports z4_cap]   ;# XA4

@@ -10,7 +10,7 @@ architecture sim of tb_mef_zona is
     constant T : time := 1 ms;
     signal clk, rst : std_logic := '1';
     signal en, arm, a, b, f, ack : std_logic := '0';
-    signal al, deg, pronta : std_logic;
+    signal al, deg, pronta, conf : std_logic;
     signal estado : std_logic_vector(2 downto 0);
     signal done : boolean := false;
 begin
@@ -18,7 +18,7 @@ begin
 
     dut : entity work.mef_zona
         generic map (CLK_HZ => 1_000, TCORR_MS => 3_000, DIAG_MS => 50)
-        port map (clk, rst, en, arm, a, b, f, ack, al, deg, pronta, estado);
+        port map (clk, rst, en, arm, a, b, f, ack, al, deg, pronta, conf, estado);
 
     process
         procedure check(e : std_logic_vector(2 downto 0); al_e, deg_e : std_logic; what : string) is
@@ -41,13 +41,16 @@ begin
 
         a <= '1'; wait for 3 * T;
         check(Z_CONFIRMA, '1', '0', "um sensor -> CONFIRMA");
+        assert conf = '0' report "CONFIRMA nao e alarme confirmado" severity failure;
         b <= '1'; wait for 3 * T;
         check(Z_AL_NORMAL, '1', '0', "segundo sensor na janela -> AL_NORMAL");
+        assert conf = '1' report "AL_NORMAL deveria sinalizar conf" severity failure;
 
         a <= '0'; b <= '0'; arm <= '0'; wait for 60 * T;
         arm <= '1'; wait for 3 * T;
         a <= '1'; wait for 3_100 * T;
         check(Z_AL_DEG, '1', '1', "sem confirmacao em 3 s -> AL_DEG");
+        assert conf = '0' report "AL_DEG nao e alarme confirmado" severity failure;
 
         a <= '0'; arm <= '0'; wait for 60 * T;
         check(Z_MONITORA, '0', '1', "degradacao retida ao desarmar");

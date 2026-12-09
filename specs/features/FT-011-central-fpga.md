@@ -6,7 +6,7 @@
 | Requisitos | RF-01 a RF-13 (lógica da central), RNF-01 (FPGA é a autoridade), RNF-09 (3,3 V) |
 | Contratos | [FPGA ↔ ESP32 v1](../../contracts/fpga/README.md) e [`test-vectors.json`](../../contracts/fpga/test-vectors.json) |
 | Depende de | FT-009 (protocolo e `fpga_source` na ESP32) |
-| Decisões | D-027 (UART + GPIOs), D-028 (Block Design gerado por script), D-029 (zona 3: vibração + IR) |
+| Decisões | D-027 (UART + GPIOs), D-028 (Block Design gerado por script), D-029 (zona 3: vibração + IR), D-030 (atuadores por tipo de alarme), D-031 (IR da zona 3 ativo em 1), D-032 (ultrassom a 5 cm) |
 
 ## Objetivo
 Trazer para o repositório o projeto VHDL da Basys 3, limpo e falando o protocolo da ESP32, com
@@ -16,8 +16,8 @@ simulação automática, Block Design reproduzível por script e guia de ligaç�
 
 | Situação | Resultado |
 |---|---|
-| Dois sensores da zona em até 3 s | AL_NORMAL; central armada → DISPARO (sirene, estrobo, névoa ≤ 10 s) |
-| Um sensor só, ou sensor com falha | AL_DEG (alarme degradado); degradação retida até o reconhecimento (BTNU) |
+| Dois sensores da zona em até 3 s | AL_NORMAL; central armada → DISPARO com sirene, estrobo e névoa (névoa por 15 s; sirene e estrobo até o desarme) |
+| Um sensor só, ou sensor com falha | AL_DEG (alarme degradado): DISPARO só com o estrobo; se outra zona (ou a mesma, antes do prazo) confirmar, liga a sirene e a névoa; degradação retida até o reconhecimento (BTNU) |
 | Zona com a chave desligada | ISOLADA: não alarma, conta como degradada, não impede o arme |
 | Armar | Exige todas as zonas prontas e ao menos uma ativa; atraso de 0/10/30/120 s pelas chaves |
 | Pedido da ESP32 | A central decide: ARM/DISARM → `CMD_ACK` e `CMD_RESULT` (CONFIRMED ou REFUSED com motivo) |
@@ -35,7 +35,7 @@ simulação automática, Block Design reproduzível por script e guia de ligaç�
 ## Critérios de aceitação
 - [x] CA-1 Os módulos sintetizam como VHDL-93 sem latches (síntese de verificação no GHDL).
 - [x] CA-2 Testbench da zona: CONFIRMA, AL_NORMAL, AL_DEG por prazo e por falha, degradação retida e reconhecida, ISOLADA.
-- [x] CA-3 Testbench da central: arme recusado, atraso de 10 s, DISPARO com atuadores, névoa limitada, pedidos remotos (confirmados e recusados com motivo).
+- [x] CA-3 Testbench da central: arme recusado, atraso de 10 s, DISPARO degradado só com estrobo, confirmação liga sirene e névoa (névoa por 15 s), pedidos remotos (confirmados e recusados com motivo).
 - [x] CA-4 Testbench do enlace: quadros iguais byte a byte aos da referência `tools/fpga_protocol.py` (STATE, ACK, RESULT, repetido, CRC errado, STATE_REQUEST, periódico).
 - [x] CA-5 Testbench da supervisão: sem ação com a chave desligada, reset após 2 s, desiste após 3, recupera com batimento.
 - [x] CA-6 Testbench do sistema: armar pelo botão, disparo pela zona 1, desarme por UART, conferindo o `STATE` que a ESP32 recebe.
@@ -52,3 +52,4 @@ simulação automática, Block Design reproduzível por script e guia de ligaç�
 | 2026-12-08 | WS-D | `.\tools\fpga_build.ps1 projeto` (Vivado 2018.2 em `D:\Xilinx`) | Block Design `central_perimetral` criado e validado: 0 erros, 0 avisos críticos; 8 avisos de metadado (`ASSOCIATED_BUSIF` no `clk` dos blocos) |
 | 2026-12-08 | WS-D | `.\tools\fpga_build.ps1` (Block Design → síntese → implementação → bitstream) | CA-7: `central_perimetral.bit` gerado; timing atendido (WNS +1,696 ns, WHS +0,049 ns, 0 falhas); 968 LUTs (4,65%), 1.085 registradores (2,61%), 66 pinos |
 | 2026-12-08 | Integração | Merge no `main` de FT-004 (WS-A, WS-B, WS-C), FT-009 e FT-011; checks repetidos no `main` | Conflitos só em specs/decisões (linhas acrescentadas). Backend 186 testes; painel 212 testes, lint e build; firmware 65 testes nativos, debug/release e cppcheck; FPGA 5 testbenches e síntese GHDL; vetores em dia |
+| 2026-12-08 | WS-D | Ajustes da bancada (D-030, D-031, D-032): `.	oolspga_sim.ps1` e `.	oolspga_build.ps1` | 6 testbenches passando, com o novo `tb_hcsr04` (parede a 7 cm não detecta, 4 cm detecta, sem eco = falha) e casos novos da central (degradado só com estrobo, confirmação liga sirene e névoa por 15 s); bitstream com timing atendido (WNS +2,038 ns, WHS +0,122 ns), 974 LUTs (4,68%), 1.086 registradores, 0 avisos críticos |

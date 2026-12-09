@@ -23,7 +23,7 @@ architecture sim of tb_top_basys3 is
     signal dp  : std_logic;
     signal z1_pir, z2_reed, z2_echo, z2_falha, z1_falha : std_logic := '0';
     signal z1_opt : std_logic := '1';                         -- optico ativo baixo: '1' = repouso
-    signal z3_ir  : std_logic := '1';                         -- IR reflexivo ativo baixo
+    signal z3_ir  : std_logic := '0';                         -- IR reflexivo ativo alto
     signal z3_vib, z3_falha, z4_mic, z4_cap, z4_falha : std_logic := '0';
     signal z2_trig, esp_tx, esp_deg, esp_rst, sirene, estrobo, nevoa : std_logic;
     signal esp_rx : std_logic := '1';
@@ -118,7 +118,7 @@ begin
         z1_pir <= '1'; z1_opt <= '0';                       -- os dois sensores da zona 1
         wait for 20 ms;
         st := last_state;
-        assert sirene = '1' and led(0) = '1' and led(15) = '1'
+        assert sirene = '1' and estrobo = '1' and nevoa = '1' and led(0) = '1' and led(15) = '1'
             report "zona 1 confirmada nao disparou" severity failure;
         assert st.data(4)(1 downto 0) = C_DISPARO and st.data(5)(2 downto 0) = Z_AL_NORMAL
             report "STATE sem DISPARO/AL_NORMAL" severity failure;

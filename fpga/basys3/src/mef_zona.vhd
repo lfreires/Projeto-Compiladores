@@ -30,6 +30,7 @@ entity mef_zona is
         al          : out std_logic;    -- AL_Z: zona em alarme (CONFIRMA, AL_NORMAL, AL_DEG)
         deg         : out std_logic;    -- DEG_Z: zona degradada
         pronta      : out std_logic;    -- pode armar
+        conf        : out std_logic;    -- alarme confirmado pelos dois sensores (AL_NORMAL)
         estado      : out std_logic_vector(2 downto 0)
     );
 end entity;
@@ -117,6 +118,7 @@ begin
     al     <= '1' when st = CONFIRMA or st = AL_NORMAL or st = AL_DEG else '0';
     deg    <= '1' when st = ISOLADA or st = AL_DEG or deg_retido = '1'
                        or (f_q = '1' and (st = MONITORA or st = VIGIA)) else '0';
+    conf   <= '1' when st = AL_NORMAL else '0';
     pronta <= '1' when st = ISOLADA or st = VIGIA
                        or (st = MONITORA and diag_ok = '1' and ab = "00") else '0';
 

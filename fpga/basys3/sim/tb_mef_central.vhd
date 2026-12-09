@@ -10,7 +10,7 @@ end entity;
 architecture sim of tb_mef_central is
     constant T : time := 10 ns;
     signal clk, rst, tick : std_logic := '0';
-    signal al, deg : std_logic_vector(3 downto 0) := "0000";
+    signal al, conf, deg : std_logic_vector(3 downto 0) := "0000";
     signal pronta, en : std_logic_vector(3 downto 0) := "1111";
     signal arm_l, dis_l, cmd_v, cmd_d : std_logic := '0';
     signal atraso : std_logic_vector(1 downto 0) := "00";
@@ -22,8 +22,8 @@ architecture sim of tb_mef_central is
 begin
     clk <= not clk after T / 2 when not done;
 
-    dut : entity work.mef_central generic map (NEVOA_MAX_S => 10)
-        port map (clk, rst, tick, al, deg, pronta, en, arm_l, dis_l, cmd_v, cmd_d, atraso,
+    dut : entity work.mef_central generic map (NEVOA_MAX_S => 15)
+        port map (clk, rst, tick, al, conf, deg, pronta, en, arm_l, dis_l, cmd_v, cmd_d, atraso,
                   res_v, res_ok, res_r, central, armada, seg_rest, zona, recusa, sir, est, nev);
 
     process
@@ -70,20 +70,41 @@ begin
         report "ok: atraso de 10 s e ARMADA";
 
         al <= "0100"; wait until falling_edge(clk); wait until falling_edge(clk);
-        assert central = C_DISPARO and sir = '1' and est = '1' and nev = '1' and zona = "10"
-            report "disparo pela zona 3 incorreto" severity failure;
-        report "ok: DISPARO pela zona 3 com sirene, estrobo e nevoa";
-        seconds(10);
-        assert nev = '0' and sir = '1' report "nevoa deveria parar em 10 s" severity failure;
-        report "ok: nevoa limitada a 10 s, sirene continua";
+        assert central = C_DISPARO and est = '1' and sir = '0' and nev = '0' and zona = "10"
+            report "disparo sem confirmacao incorreto" severity failure;
+        report "ok: DISPARO pela zona 3 sem confirmacao so com estrobo";
+        seconds(20);
+        assert est = '1' and sir = '0' and nev = '0'
+            report "disparo degradado nao pode ligar sirene nem nevoa" severity failure;
+        report "ok: alarme degradado continua so com estrobo";
+
+        conf <= "0100"; wait until falling_edge(clk); wait until falling_edge(clk);
+        assert sir = '1' and est = '1' and nev = '1'
+            report "confirmacao deveria ligar sirene e nevoa" severity failure;
+        report "ok: confirmacao liga sirene, estrobo e nevoa";
+        seconds(14);
+        assert nev = '1' report "nevoa parou antes de 15 s" severity failure;
+        seconds(1);
+        assert nev = '0' and sir = '1' and est = '1'
+            report "nevoa deveria parar em 15 s com sirene e estrobo ligados" severity failure;
+        report "ok: nevoa por 15 s, sirene e estrobo ate o desarme";
+        conf <= "0000"; seconds(5);
+        assert sir = '1' and nev = '0' report "sirene deve ficar retida ate o desarme" severity failure;
 
         remote('1', '1', R_OK, C_DESARMADA, "DISARM remoto confirmado");
-        assert sir = '0' report "sirene nao desligou" severity failure;
+        assert sir = '0' and est = '0' and nev = '0' report "atuadores nao desligaram" severity failure;
         al <= "0000";
         remote('1', '0', R_ALREADY_IN_STATE, C_DESARMADA, "DISARM remoto ja desarmada");
 
         atraso <= "00";
         remote('0', '1', R_OK, C_ARMADA, "ARM remoto sem atraso");
+        al <= "0001"; conf <= "0001"; wait until falling_edge(clk); wait until falling_edge(clk);
+        assert central = C_DISPARO and sir = '1' and est = '1' and nev = '1'
+            report "disparo ja confirmado deveria ligar tudo" severity failure;
+        report "ok: DISPARO confirmado de imediato liga tudo";
+        al <= "0000"; conf <= "0000";
+        pulse(dis_l);
+        remote('0', '1', R_OK, C_ARMADA, "ARM remoto de novo");
         pulse(dis_l);
         assert central = C_DESARMADA report "botao desarmar falhou" severity failure;
         report "ok: botao desarmar";

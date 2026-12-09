@@ -35,6 +35,9 @@ quando o Spec Definition Package completo for montado.
 | D-027 | Interface FPGA ↔ ESP32: UART para os dados + GPIOs dedicados (`HEARTBEAT`, `EN_RESET`, `MODO_DEGRADADO`) (resolve P-02) | Aprovada |
 | D-028 | Projeto da Basys 3 no repositório: Block Design oficial gerado por script Tcl (módulos VHDL como blocos), top em VHDL com as mesmas ligações para a simulação com GHDL no CI (FT-011) | Aprovada |
 | D-029 | Zona 3 passa a ser vibração (SW-420) + infravermelho reflexivo (FC-51/TCRT5000, saída ativa em 0), no lugar do sensor de força | Aprovada |
+| D-030 | Atuadores por tipo de alarme: alarme degradado (um sensor só ou com falha) liga só o estrobo; alarme confirmado pelos dois sensores liga sirene, estrobo e névoa. Sirene e estrobo ficam até o desarme manual; a névoa liga por 15 s | Aprovada |
+| D-031 | O IR reflexivo da zona 3 é lido como ativo em 1 (pull-down), conforme o módulo medido na bancada; complementa a D-029 | Aprovada |
+| D-032 | O ultrassom da zona 2 detecta objetos a menos de ~5 cm (antes 15 cm): a parede da bancada fica a ~7 cm do sensor | Aprovada |
 
 ## Decisões pendentes
 

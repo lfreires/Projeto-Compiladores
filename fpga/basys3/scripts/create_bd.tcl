@@ -54,7 +54,7 @@ block painel  painel_local
 block hcsr    hcsr04
 block cond_z1 cond_zona {CONFIG.B_ACTIVE_LOW true}
 block cond_z2 cond_zona
-block cond_z3 cond_zona {CONFIG.DEBOUNCE_MS 1 CONFIG.A_HOLD_MS 150 CONFIG.B_ACTIVE_LOW true}
+block cond_z3 cond_zona {CONFIG.DEBOUNCE_MS 1 CONFIG.A_HOLD_MS 150}
 block cond_z4 cond_zona {CONFIG.DEBOUNCE_MS 1 CONFIG.A_HOLD_MS 150}
 foreach z {1 2 3 4} { block zona_$z mef_zona }
 block central mef_central
@@ -64,7 +64,7 @@ block disp    disp_7seg
 set zero [create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 sem_falha_interna]
 set_property -dict {CONFIG.CONST_VAL 0 CONFIG.CONST_WIDTH 1} $zero
 
-foreach b {al deg pronta teste a_q b_q f_q} { bus bus_$b 1 4 }
+foreach b {al conf deg pronta teste a_q b_q f_q} { bus bus_$b 1 4 }
 bus bus_estados 3 4
 
 # --- relogio e reset ----------------------------------------------------------------------------
@@ -105,9 +105,11 @@ foreach z {1 2 3 4} {
     wire zona_$z/al bus_al/In$i
     wire zona_$z/deg bus_deg/In$i
     wire zona_$z/pronta bus_pronta/In$i
+    wire zona_$z/conf bus_conf/In$i
     wire zona_$z/estado bus_estados/In$i
 }
 wire bus_al/dout painel/al central/al_zonas link/al
+wire bus_conf/dout central/conf_zonas
 wire bus_deg/dout painel/deg central/deg_zonas link/deg
 wire bus_pronta/dout painel/pronta central/pronta_zonas
 wire bus_teste/dout painel/teste
