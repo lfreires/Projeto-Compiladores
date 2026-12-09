@@ -67,7 +67,9 @@ $remoto = @(
     # Mosquitto roda como uid 1883: chave, senhas e ACL so para ele.
     "sudo chown 1883:1883 generated/server.key generated/passwd mosquitto/acl",
     "sudo chmod 600 generated/server.key generated/passwd mosquitto/acl",
-    "sudo docker compose up -d --build --remove-orphans",
+    # --force-recreate: os arquivos e a pasta site foram substituidos; conteineres antigos
+    # continuariam presos as versoes apagadas (bind mount aponta para o arquivo antigo).
+    "sudo docker compose up -d --build --force-recreate --remove-orphans",
     "sudo docker image prune -f >/dev/null",
     "sudo docker compose ps"
 ) -join " && "
