@@ -42,4 +42,4 @@ API em http://localhost:8000/docs · e-mails de teste em http://localhost:8025.
 
 ## Vídeo
 
-_(link do YouTube quando publicado)_
+https://youtu.be/s2DkE8LfVLg?is=oW7XxqysSTsKgZJu
